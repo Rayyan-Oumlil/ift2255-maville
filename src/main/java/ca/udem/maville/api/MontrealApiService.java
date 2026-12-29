@@ -66,6 +66,9 @@ public class MontrealApiService {
         Map<String, Object> travail = new HashMap<>();
         travail.put("id", texte(permis, "id"));
         travail.put("source", "Montreal");
+        travail.put("genre", "PERMIS");
+        travail.put("latitude", nombre(permis, "latitude"));
+        travail.put("longitude", nombre(permis, "longitude"));
         travail.put("titre", motif == null || "Autre".equals(motif) ? "Travaux autorisés" : motif);
         travail.put("lieu", texte(permis, "occupancy_name"));
         travail.put("quartier", texte(permis, "boroughid"));
@@ -75,6 +78,11 @@ public class MontrealApiService {
         travail.put("date_debut", texte(permis, "duration_start_date"));
         travail.put("date_fin", texte(permis, "duration_end_date"));
         return travail;
+    }
+
+    private static Double nombre(JsonNode permis, String champ) {
+        String valeur = texte(permis, champ);
+        return valeur == null || valeur.isBlank() ? null : Double.valueOf(valeur);
     }
 
     private static String texte(JsonNode permis, String champ) {

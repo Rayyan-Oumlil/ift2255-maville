@@ -214,7 +214,7 @@ class WorkflowTest {
         assertEquals(1, found.get("totalItems").asInt());
         assertEquals("Casgrain entre Burelle et Beaubien", found.get("data").get(0).get("lieu").asString());
         report();
-        JsonNode filtered = call(200, get("/api/prestataires/problemes?quartier=villeray&size=1"), null);
+        JsonNode filtered = call(200, get("/api/prestataires/problemes?recherche=villeray&size=1"), null);
         assertEquals(1, filtered.get("data").size());
         assertTrue(filtered.get("totalItems").asInt() > 1);
     }

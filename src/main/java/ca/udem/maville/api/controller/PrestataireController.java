@@ -7,6 +7,9 @@ import ca.udem.maville.entity.ProblemeEntity;
 import ca.udem.maville.entity.ProjetEntity;
 import ca.udem.maville.modele.StatutProjet;
 import ca.udem.maville.modele.TypeTravaux;
+import ca.udem.maville.modele.Priorite;
+import ca.udem.maville.service.FiltreProblemes;
+import ca.udem.maville.service.FiltreProblemes.Tri;
 import ca.udem.maville.service.BoiteNotificationsService;
 import ca.udem.maville.service.BoiteNotificationsService.Boite;
 import ca.udem.maville.service.DatabaseStorageService;
@@ -52,10 +55,13 @@ public class PrestataireController {
     @Transactional(readOnly = true)
     public PaginatedResponse<Map<String, Object>> consulterProblemes(
             @RequestParam(required = false) String neq,
-            @RequestParam(defaultValue = "") String quartier,
+            @RequestParam(defaultValue = "") String recherche,
             @RequestParam(required = false) TypeTravaux type,
+            @RequestParam(required = false) Priorite priorite,
+            @RequestParam(defaultValue = "recents") Tri tri,
             @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
-        Page<ProblemeEntity> resultat = dbStorage.findSansProjet(quartier.trim(), type, page, size);
+        Page<ProblemeEntity> resultat = dbStorage.chercherProblemes(
+            new FiltreProblemes(recherche, type, priorite, null, true, tri), page, size);
         Set<Long> dejaVises = neq == null ? Set.of() : suivi.problemesVisesPar(neq);
         return new PaginatedResponse<>(resultat.map(p -> {
             Map<String, Object> json = ProblemeJson.de(p);
@@ -98,6 +104,8 @@ public class PrestataireController {
     private static Map<String, Object> json(ProjetEntity p) {
         Map<String, Object> json = new HashMap<>();
         json.put("id", p.getId());
+        json.put("problemeId", p.getProblemes().getFirst().getId());
+        json.put("note", p.getProblemes().getFirst().getNote());
         json.put("description", p.getDescriptionProjet());
         json.put("statut", p.getStatut().getDescription());
         json.put("localisation", p.getLocalisation());

@@ -3,538 +3,114 @@ package ca.udem.maville.service;
 import ca.udem.maville.entity.*;
 import ca.udem.maville.modele.*;
 import ca.udem.maville.repository.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.lang.NonNull;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Objects;
 
-/**
- * Service de stockage utilisant PostgreSQL via Spring Data JPA
- * Remplace progressivement JsonStorage pour activer les transactions
- */
+/** Lecture et écriture des comptes, signalements, candidatures, projets et notifications. */
 @Service
 @Transactional
 public class DatabaseStorageService {
-    private static final Logger logger = LoggerFactory.getLogger(DatabaseStorageService.class);
-    
-    @Autowired
-    private ResidentRepository residentRepository;
-    
-    @Autowired
-    private PrestataireRepository prestataireRepository;
-    
-    @Autowired
-    private ProblemeRepository problemeRepository;
-    
-    @Autowired
-    private CandidatureRepository candidatureRepository;
-    
-    @Autowired
-    private ProjetRepository projetRepository;
-    
-    @Autowired
-    private NotificationRepository notificationRepository;
-    
-    @Autowired
-    private AbonnementRepository abonnementRepository;
-    
-    @Autowired
-    private PreferenceRepository preferenceRepository;
-    
-    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-    
-    public ResidentEntity findOrCreateResident(String email, String prenom, String nom, 
-                                               String telephone, String adresse) {
-        Optional<ResidentEntity> existing = residentRepository.findByEmail(email);
-        if (existing.isPresent()) {
-            return existing.get();
-        }
-        
-        ResidentEntity resident = new ResidentEntity(prenom, nom, email, telephone, adresse);
-        return residentRepository.save(resident);
-    }
-    
-    public Optional<ResidentEntity> findResidentByEmail(String email) {
-        return residentRepository.findByEmail(email);
-    }
-    
-    
-    public PrestataireEntity findOrCreatePrestataire(String numeroEntreprise, String nomEntreprise,
-                                                     String contactNom, String telephone, String email) {
-        Optional<PrestataireEntity> existing = prestataireRepository.findByNumeroEntreprise(numeroEntreprise);
-        if (existing.isPresent()) {
-            return existing.get();
-        }
-        
-        PrestataireEntity prestataire = new PrestataireEntity(numeroEntreprise, nomEntreprise, 
-                                                              contactNom, telephone, email);
-        return prestataireRepository.save(prestataire);
-    }
-    
-    public Optional<PrestataireEntity> findPrestataireByNeq(String neq) {
-        return prestataireRepository.findByNumeroEntreprise(neq);
-    }
-    
-    
-    /**
-     * Vérifie si un mot de passe correspond au hash stocké
-     */
-    public boolean checkPassword(String rawPassword, String hashedPassword) {
-        if (hashedPassword == null || hashedPassword.isEmpty()) {
-            return false;
-        }
-        return passwordEncoder.matches(rawPassword, hashedPassword);
-    }
-    
-    /**
-     * Hash un mot de passe avec BCrypt
-     */
-    public String hashPassword(String rawPassword) {
-        return passwordEncoder.encode(rawPassword);
-    }
-    
-    
-    @Transactional
-    public ProblemeEntity createProbleme(String lieu, TypeTravaux typeProbleme, String description,
-                                         ResidentEntity declarant, Priorite priorite) {
-        ProblemeEntity probleme = new ProblemeEntity(lieu, typeProbleme, description, declarant, priorite);
-        return problemeRepository.save(probleme);
-    }
-    
-    public Page<ProblemeEntity> findNonResolus(int page, int size) {
-        return problemeRepository.findByResoluFalseOrderByIdDesc(PageRequest.of(page, size));
+    private final ResidentRepository residents;
+    private final PrestataireRepository prestataires;
+    private final ProblemeRepository problemes;
+    private final CandidatureRepository candidatures;
+    private final ProjetRepository projets;
+    private final NotificationRepository notifications;
+    private final PasswordEncoder motsDePasse = new BCryptPasswordEncoder();
+
+    public DatabaseStorageService(ResidentRepository residents, PrestataireRepository prestataires, ProblemeRepository problemes,
+                                  CandidatureRepository candidatures, ProjetRepository projets, NotificationRepository notifications) {
+        this.residents = residents;
+        this.prestataires = prestataires;
+        this.problemes = problemes;
+        this.candidatures = candidatures;
+        this.projets = projets;
+        this.notifications = notifications;
     }
 
-    /** Problèmes encore à confier : ni résolus, ni déjà dans un projet. */
-    public Page<ProblemeEntity> findSansProjet(String quartier, TypeTravaux type, int page, int size) {
-        return problemeRepository.findSansProjet(quartier, type, PageRequest.of(page, size));
+    public Optional<ResidentEntity> findResidentByEmail(String email) {
+        return residents.findByEmail(email);
+    }
+
+    public Optional<PrestataireEntity> findPrestataireByNeq(String neq) {
+        return prestataires.findByNumeroEntreprise(neq);
+    }
+
+    public boolean checkPassword(String motDePasse, String hache) {
+        return hache != null && !hache.isEmpty() && motsDePasse.matches(motDePasse, hache);
+    }
+
+    public String hashPassword(String motDePasse) {
+        return motsDePasse.encode(motDePasse);
+    }
+
+    public ProblemeEntity createProbleme(String lieu, TypeTravaux type, String description, ResidentEntity declarant, Priorite priorite) {
+        return problemes.save(new ProblemeEntity(lieu, type, description, declarant, priorite));
+    }
+
+    public Page<ProblemeEntity> chercherProblemes(FiltreProblemes filtre, int page, int size) {
+        return problemes.findAll(filtre.specification(), PageRequest.of(page, size));
     }
 
     public List<ProblemeEntity> findProblemesByResident(String email) {
-        return problemeRepository.findByDeclarantEmail(email);
+        return problemes.findByDeclarantEmail(email);
     }
 
-    public Optional<ProblemeEntity> findProblemeById(@org.springframework.lang.NonNull Long id) {
-        return problemeRepository.findById(id);
+    public Optional<ProblemeEntity> findProblemeById(Long id) {
+        return problemes.findById(id);
     }
-    
-    @Transactional
-    public CandidatureEntity createCandidature(PrestataireEntity prestataire, 
-                                               List<ProblemeEntity> problemes,
-                                               String descriptionProjet, Double coutEstime,
-                                               LocalDate dateDebutPrevue, LocalDate dateFinPrevue) {
-        CandidatureEntity candidature = new CandidatureEntity(prestataire, problemes, descriptionProjet,
-                                                             coutEstime, dateDebutPrevue, dateFinPrevue);
-        return candidatureRepository.save(candidature);
+
+    public CandidatureEntity createCandidature(PrestataireEntity prestataire, List<ProblemeEntity> vises, String description,
+                                               Double cout, LocalDate debut, LocalDate fin) {
+        return candidatures.save(new CandidatureEntity(prestataire, vises, description, cout, debut, fin));
     }
-    
+
     public List<CandidatureEntity> findCandidaturesByPrestataire(String neq) {
-        return candidatureRepository.findByPrestataireNeq(neq);
+        return candidatures.findByPrestataireNeq(neq);
     }
-    
+
     public Page<CandidatureEntity> findAllCandidatures(int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        return candidatureRepository.findEnAttenteDAbord(pageable);
+        return candidatures.findEnAttenteDAbord(PageRequest.of(page, size));
     }
-    
-    public Optional<CandidatureEntity> findCandidatureById(@org.springframework.lang.NonNull Long id) {
-        return candidatureRepository.findById(id);
+
+    public ProjetEntity createProjet(CandidatureEntity candidature, List<ProblemeEntity> vises, PrestataireEntity prestataire) {
+        return projets.save(new ProjetEntity(candidature, vises, prestataire));
     }
-    
-    @Transactional
-    public CandidatureEntity updateCandidature(@org.springframework.lang.NonNull CandidatureEntity candidature) {
-        return candidatureRepository.save(candidature);
-    }
-    
-    
-    @Transactional
-    public ProjetEntity createProjet(CandidatureEntity candidature, List<ProblemeEntity> problemes,
-                                     PrestataireEntity prestataire) {
-        ProjetEntity projet = new ProjetEntity(candidature, problemes, prestataire);
-        return projetRepository.save(projet);
-    }
-    
+
     public List<ProjetEntity> findAllProjets() {
-        return projetRepository.findAll();
+        return projets.findAll();
     }
-    
+
     public List<ProjetEntity> findProjetsByPrestataire(String neq) {
-        return projetRepository.findByPrestataireNeq(neq);
+        return projets.findByPrestataireNeq(neq);
     }
-    
-    public Optional<ProjetEntity> findProjetById(@org.springframework.lang.NonNull Long id) {
-        return projetRepository.findById(id);
+
+    public Optional<ProjetEntity> findProjetById(Long id) {
+        return projets.findById(id);
     }
-    
-    @Transactional
+
     public ProjetEntity updateProjet(ProjetEntity projet) {
         projet.setDerniereMiseAJour(LocalDateTime.now());
-        return projetRepository.save(projet);
+        return projets.save(projet);
     }
-    
-    
-    @Transactional
-    public void notifier(String role, String destinataire, String message, String type, Long sujetId) {
+
+    public void notifier(String role, String destinataire, String message, String type, Long problemeId) {
         NotificationEntity notification = new NotificationEntity();
         notification.setTypeDestinataire(role);
         notification.setDestinataire(destinataire);
         notification.setMessage(message);
         notification.setTypeChangement(type);
-        notification.setProjetId(sujetId);
+        notification.setProblemeId(problemeId);
         notification.setDateCreation(LocalDateTime.now());
-        notificationRepository.save(notification);
-    }
-
-    @Transactional
-    public AbonnementEntity createAbonnement(String residentEmail, String type, String valeur) {
-        // Vérifier si l'abonnement existe déjà
-        List<AbonnementEntity> existing = abonnementRepository.findByResidentEmailAndTypeAndValeur(
-            residentEmail, type, valeur);
-        
-        if (!existing.isEmpty()) {
-            return existing.get(0); // Retourner l'existant
-        }
-        
-        AbonnementEntity abonnement = new AbonnementEntity(residentEmail, type, valeur);
-        return abonnementRepository.save(abonnement);
-    }
-    
-    public List<AbonnementEntity> findAbonnementsByResident(String email) {
-        return abonnementRepository.findByResidentEmail(email);
-    }
-    
-    public List<AbonnementEntity> findAbonnementsByTypeAndValeur(String type, String valeur) {
-        return abonnementRepository.findByTypeAndValeur(type, valeur);
-    }
-    
-    
-    /**
-     * Récupère les préférences d'un résident par son email
-     */
-    @NonNull
-    public PreferenceEntity findOrCreatePreferencesByEmail(@NonNull String email) {
-        Optional<PreferenceEntity> existing = preferenceRepository.findByEmail(email);
-        if (existing.isPresent()) {
-            return Objects.requireNonNull(existing.get());
-        }
-        
-        // Créer des préférences par défaut
-        PreferenceEntity preferences = new PreferenceEntity(email);
-        preferences.setNotificationsEmail(true);
-        preferences.setNotificationsQuartier(true);
-        preferences.setNotificationsType(new ArrayList<String>());
-        PreferenceEntity saved = preferenceRepository.save(preferences);
-        return Objects.requireNonNull(saved);
-    }
-    
-    /**
-     * Récupère les préférences d'un prestataire par son NEQ
-     */
-    @NonNull
-    public PreferenceEntity findOrCreatePreferencesByNeq(@NonNull String neq) {
-        Optional<PreferenceEntity> existing = preferenceRepository.findByNeq(neq);
-        if (existing.isPresent()) {
-            @SuppressWarnings("null")
-            PreferenceEntity pref = existing.get();
-            return Objects.requireNonNull(pref);
-        }
-        
-        // Créer des préférences par défaut
-        PreferenceEntity preferences = new PreferenceEntity();
-        preferences.setNeq(neq);
-        preferences.setNotificationsEmail(true);
-        preferences.setNotificationsQuartier(true);
-        preferences.setNotificationsType(new ArrayList<String>());
-        PreferenceEntity saved = preferenceRepository.save(preferences);
-        return Objects.requireNonNull(saved);
-    }
-    
-    /**
-     * Sauvegarde ou met à jour les préférences d'un utilisateur
-     */
-    @NonNull
-    public PreferenceEntity savePreferences(String email, String neq, 
-                                           Boolean notificationsEmail, 
-                                           Boolean notificationsQuartier,
-                                           List<String> notificationsType) {
-        PreferenceEntity preferences;
-        
-        if (email != null && !email.isEmpty()) {
-            preferences = findOrCreatePreferencesByEmail(email);
-        } else if (neq != null && !neq.isEmpty()) {
-            preferences = findOrCreatePreferencesByNeq(neq);
-        } else {
-            throw new IllegalArgumentException("Email ou NEQ doit être fourni");
-        }
-        
-        if (notificationsEmail != null) {
-            preferences.setNotificationsEmail(notificationsEmail);
-        }
-        if (notificationsQuartier != null) {
-            preferences.setNotificationsQuartier(notificationsQuartier);
-        }
-        if (notificationsType != null) {
-            preferences.setNotificationsType(notificationsType);
-        }
-        
-        PreferenceEntity saved = preferenceRepository.save(preferences);
-        return Objects.requireNonNull(saved);
-    }
-    
-    
-    /**
-     * Initialise la base de données avec des données de test si elle est vide
-     */
-    @Transactional
-    public void initializeWithSampleData() {
-        // Vérifier si la base contient déjà des données
-        if (!residentRepository.findAll().isEmpty()) {
-            logger.debug("Database already initialized, skipping initialization");
-            return;
-        }
-        
-        logger.info("Initializing database with realistic sample data...");
-        
-        ResidentEntity resident1 = findOrCreateResident("marie@test.com", "Marie", "Dupont", "514-123-4567", "123 Rue Saint-Denis, Plateau-Mont-Royal");
-        if (resident1.getPasswordHash() == null) {
-            resident1.setPasswordHash(hashPassword("password123"));
-            residentRepository.save(resident1);
-        }
-        
-        ResidentEntity resident2 = findOrCreateResident("jean@test.com", "Jean", "Martin", "514-234-5678", "456 Avenue du Parc, Villeray");
-        if (resident2.getPasswordHash() == null) {
-            resident2.setPasswordHash(hashPassword("password123"));
-            residentRepository.save(resident2);
-        }
-        
-        ResidentEntity resident3 = findOrCreateResident("sophie.tremblay@gmail.com", "Sophie", "Tremblay", "514-345-6789", "789 Boulevard Saint-Laurent, Rosemont");
-        if (resident3.getPasswordHash() == null) {
-            resident3.setPasswordHash(hashPassword("password123"));
-            residentRepository.save(resident3);
-        }
-        
-        ResidentEntity resident4 = findOrCreateResident("luc.gagnon@outlook.com", "Luc", "Gagnon", "514-456-7890", "321 Rue Sherbrooke, Ville-Marie");
-        if (resident4.getPasswordHash() == null) {
-            resident4.setPasswordHash(hashPassword("password123"));
-            residentRepository.save(resident4);
-        }
-        
-        ResidentEntity resident5 = findOrCreateResident("amelie.roy@yahoo.ca", "Amélie", "Roy", "514-567-8901", "654 Avenue Mont-Royal, Le Plateau");
-        if (resident5.getPasswordHash() == null) {
-            resident5.setPasswordHash(hashPassword("password123"));
-            residentRepository.save(resident5);
-        }
-        
-        PrestataireEntity prestataire1 = findOrCreatePrestataire("ABC123", "Construction ABC Inc.", "Pierre Lavoie", "514-345-6789", "contact@abc.com");
-        if (prestataire1.getPasswordHash() == null) {
-            prestataire1.setPasswordHash(hashPassword("password123"));
-            prestataireRepository.save(prestataire1);
-        }
-        
-        PrestataireEntity prestataire2 = findOrCreatePrestataire("XYZ789", "Pavage XYZ Ltée", "Isabelle Côté", "514-456-7890", "contact@xyz.com");
-        if (prestataire2.getPasswordHash() == null) {
-            prestataire2.setPasswordHash(hashPassword("password123"));
-            prestataireRepository.save(prestataire2);
-        }
-        
-        PrestataireEntity prestataire3 = findOrCreatePrestataire("MTL456", "Électricité Montréal Pro", "Marc Dubois", "514-678-9012", "info@mtlpro.ca");
-        if (prestataire3.getPasswordHash() == null) {
-            prestataire3.setPasswordHash(hashPassword("password123"));
-            prestataireRepository.save(prestataire3);
-        }
-        
-        PrestataireEntity prestataire4 = findOrCreatePrestataire("QC2024", "Plomberie Québec Expert", "Nathalie Bergeron", "514-789-0123", "service@qcexpert.com");
-        if (prestataire4.getPasswordHash() == null) {
-            prestataire4.setPasswordHash(hashPassword("password123"));
-            prestataireRepository.save(prestataire4);
-        }
-        
-        
-        // High priority problems
-        ProblemeEntity prob1 = createProbleme(
-            "123 Rue Saint-Denis, Plateau-Mont-Royal",
-            TypeTravaux.ENTRETIEN_URBAIN,
-            "Grand nid-de-poule qui abîme les véhicules. Réparation urgente.",
-            resident1,
-            Priorite.ELEVEE
-        );
-        
-        ProblemeEntity prob2 = createProbleme(
-            "456 Avenue du Parc, Villeray",
-            TypeTravaux.TRAVAUX_ROUTIERS,
-            "Panneau d'arrêt manquant à une intersection achalandée. Danger.",
-            resident2,
-            Priorite.ELEVEE
-        );
-        
-        ProblemeEntity prob3 = createProbleme(
-            "789 Boulevard Saint-Laurent, Rosemont",
-            TypeTravaux.TRAVAUX_GAZ_ELECTRICITE,
-            "Odeur de gaz près d'un immeuble résidentiel. Intervention immédiate requise.",
-            resident3,
-            Priorite.ELEVEE
-        );
-        
-        // Medium priority problems
-        ProblemeEntity prob4 = createProbleme(
-            "321 Rue Sherbrooke, Ville-Marie",
-            TypeTravaux.TRAVAUX_SIGNALISATION_ECLAIRAGE,
-            "Lampadaires éteints sur trois coins de rue. Visibilité faible la nuit.",
-            resident4,
-            Priorite.MOYENNE
-        );
-        
-        ProblemeEntity prob5 = createProbleme(
-            "654 Avenue Mont-Royal, Le Plateau",
-            TypeTravaux.ENTRETIEN_PAYSAGER,
-            "Des arbres bloquent le trottoir et les panneaux.",
-            resident5,
-            Priorite.MOYENNE
-        );
-        
-        ProblemeEntity prob6 = createProbleme(
-            "987 Rue Ontario, Hochelaga",
-            TypeTravaux.TRAVAUX_SOUTERRAINS,
-            "Refoulement d'égout qui inonde un sous-sol.",
-            resident1,
-            Priorite.MOYENNE
-        );
-        
-        ProblemeEntity prob7 = createProbleme(
-            "234 Avenue Papineau, Centre-Sud",
-            TypeTravaux.TRAVAUX_TRANSPORTS_COMMUN,
-            "Abribus endommagé, vitre fracassée.",
-            resident2,
-            Priorite.MOYENNE
-        );
-        
-        // Low priority problems
-        ProblemeEntity prob8 = createProbleme(
-            "567 Rue Sainte-Catherine, Downtown",
-            TypeTravaux.ENTRETIEN_URBAIN,
-            "Graffiti sur un mur public.",
-            resident3,
-            Priorite.FAIBLE
-        );
-        
-        ProblemeEntity prob9 = createProbleme(
-            "890 Boulevard René-Lévesque, Griffintown",
-            TypeTravaux.CONSTRUCTION_RENOVATION,
-            "Trottoir inégal mais praticable. Petite réparation conseillée.",
-            resident4,
-            Priorite.FAIBLE
-        );
-        
-        ProblemeEntity prob10 = createProbleme(
-            "111 Rue Beaubien, Rosemont",
-            TypeTravaux.ENTRETIEN_RESEAUX_TELECOM,
-            "Câbles de télécommunication qui pendent bas. À fixer.",
-            resident5,
-            Priorite.FAIBLE
-        );
-        
-        
-        // Application for problem 1 (approved)
-        CandidatureEntity cand1 = new CandidatureEntity();
-        cand1.setPrestataire(prestataire1);
-        cand1.setProblemes(List.of(prob1));
-        cand1.setDescriptionProjet("Réparation du nid-de-poule et resurfaçage, gestion de la circulation incluse.");
-        cand1.setCoutEstime(3500.0);
-        cand1.setDateDepot(LocalDateTime.now().minusDays(3));
-        cand1.setDateDebutPrevue(LocalDate.now().plusDays(5));
-        cand1.setDateFinPrevue(LocalDate.now().plusDays(7));
-        cand1.setStatut(StatutCandidature.APPROUVEE);
-        candidatureRepository.save(cand1);
-        
-        // Application for problem 2 (submitted)
-        CandidatureEntity cand2 = new CandidatureEntity();
-        cand2.setPrestataire(prestataire2);
-        cand2.setProblemes(List.of(prob2));
-        cand2.setDescriptionProjet("Pose d'un nouveau panneau d'arrêt sur poteau renforcé, marquage inclus.");
-        cand2.setCoutEstime(1200.0);
-        cand2.setDateDepot(LocalDateTime.now().minusDays(2));
-        cand2.setDateDebutPrevue(LocalDate.now().plusDays(3));
-        cand2.setDateFinPrevue(LocalDate.now().plusDays(4));
-        cand2.setStatut(StatutCandidature.SOUMISE);
-        candidatureRepository.save(cand2);
-        
-        // Application for problem 3 (approved)
-        CandidatureEntity cand3 = new CandidatureEntity();
-        cand3.setPrestataire(prestataire3);
-        cand3.setProblemes(List.of(prob3));
-        cand3.setDescriptionProjet("Réparation d'urgence de la fuite de gaz avec inspection de sécurité.");
-        cand3.setCoutEstime(5000.0);
-        cand3.setDateDepot(LocalDateTime.now().minusDays(2));
-        cand3.setDateDebutPrevue(LocalDate.now().plusDays(1));
-        cand3.setDateFinPrevue(LocalDate.now().plusDays(2));
-        cand3.setStatut(StatutCandidature.APPROUVEE);
-        candidatureRepository.save(cand3);
-        
-        // Application for problem 4 (submitted)
-        CandidatureEntity cand4 = new CandidatureEntity();
-        cand4.setPrestataire(prestataire3);
-        cand4.setProblemes(List.of(prob4));
-        cand4.setDescriptionProjet("Remplacement de 15 lampadaires à DEL, garantie de 5 ans.");
-        cand4.setCoutEstime(8500.0);
-        cand4.setDateDepot(LocalDateTime.now().minusDays(1));
-        cand4.setDateDebutPrevue(LocalDate.now().plusDays(10));
-        cand4.setDateFinPrevue(LocalDate.now().plusDays(15));
-        cand4.setStatut(StatutCandidature.SOUMISE);
-        candidatureRepository.save(cand4);
-        
-        
-        // Project 1: In progress (from approved application)
-        ProjetEntity projet1 = new ProjetEntity();
-        projet1.setPrestataire(prestataire1);
-        projet1.setCandidature(cand1);
-        projet1.setProblemes(List.of(prob1));
-        projet1.setDescriptionProjet("Réparation d'un nid-de-poule, rue Saint-Denis");
-        projet1.setLocalisation("123 Rue Saint-Denis, Plateau-Mont-Royal");
-        projet1.setTypeTravail(TypeTravaux.ENTRETIEN_URBAIN);
-        projet1.setPriorite(Priorite.ELEVEE);
-        projet1.setCout(3500.0);
-        projet1.setDateCreation(LocalDateTime.now().minusDays(2));
-        projet1.setDateDebutPrevue(LocalDate.now().plusDays(5));
-        projet1.setDateFinPrevue(LocalDate.now().plusDays(7));
-        projet1.setDateDebutReelle(LocalDate.now().plusDays(5));
-        projet1.setStatut(StatutProjet.EN_COURS);
-        projet1.setNombreRapports(0);
-        projetRepository.save(projet1);
-        
-        // Project 2: Approved, not started yet
-        ProjetEntity projet2 = new ProjetEntity();
-        projet2.setPrestataire(prestataire3);
-        projet2.setCandidature(cand3);
-        projet2.setProblemes(List.of(prob3));
-        projet2.setDescriptionProjet("Réparation d'urgence d'une fuite de gaz");
-        projet2.setLocalisation("789 Boulevard Saint-Laurent, Rosemont");
-        projet2.setTypeTravail(TypeTravaux.TRAVAUX_GAZ_ELECTRICITE);
-        projet2.setPriorite(Priorite.ELEVEE);
-        projet2.setCout(5000.0);
-        projet2.setDateCreation(LocalDateTime.now().minusDays(1));
-        projet2.setDateDebutPrevue(LocalDate.now().plusDays(1));
-        projet2.setDateFinPrevue(LocalDate.now().plusDays(2));
-        projet2.setStatut(StatutProjet.APPROUVE);
-        projet2.setNombreRapports(0);
-        projetRepository.save(projet2);
-        
-        logger.info("Realistic sample data initialized: {} residents, {} service providers, {} problems, {} applications, {} projects",
-            residentRepository.count(), prestataireRepository.count(), problemeRepository.count(), 
-            candidatureRepository.count(), projetRepository.count());
+        notifications.save(notification);
     }
 }
-

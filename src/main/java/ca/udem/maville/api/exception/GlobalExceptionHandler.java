@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.LinkedHashMap;
@@ -43,6 +44,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> illisible(Exception ex, WebRequest request) {
         logger.warn("Requête illisible: {}", ex.getMessage());
         return reponse("BAD_REQUEST", "La requête contient une valeur invalide", HttpStatus.BAD_REQUEST, request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> tropLourd(MaxUploadSizeExceededException ex, WebRequest request) {
+        return reponse("TOO_LARGE", "Le fichier est trop lourd (3 Mo au plus)", HttpStatus.CONTENT_TOO_LARGE, request);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

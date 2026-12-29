@@ -77,6 +77,7 @@ public class BoiteNotificationsService {
         corps.put("type", n.getTypeChangement());
         corps.put("date", Dates.iso(n.getDateCreation()));
         corps.put("lu", n.isLu());
+        corps.put("problemeId", n.getProblemeId());
         return corps;
     }
 

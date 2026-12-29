@@ -7,6 +7,11 @@ import ca.udem.maville.entity.ProblemeEntity;
 import ca.udem.maville.entity.ProjetEntity;
 import ca.udem.maville.modele.EtapeSignalement;
 import ca.udem.maville.modele.Priorite;
+import ca.udem.maville.modele.TypeTravaux;
+import ca.udem.maville.repository.ProjetRepository.Reputation;
+import ca.udem.maville.service.FiltreProblemes;
+import ca.udem.maville.service.FiltreProblemes.Tri;
+import ca.udem.maville.service.StatistiquesService;
 import ca.udem.maville.service.BoiteNotificationsService;
 import ca.udem.maville.service.BoiteNotificationsService.Boite;
 import ca.udem.maville.service.DatabaseStorageService;
@@ -40,11 +45,14 @@ public class StpmController {
     private final DatabaseStorageService dbStorage;
     private final SuiviTravauxService suivi;
     private final BoiteNotificationsService notifications;
+    private final StatistiquesService statistiques;
 
-    public StpmController(DatabaseStorageService dbStorage, SuiviTravauxService suivi, BoiteNotificationsService notifications) {
+    public StpmController(DatabaseStorageService dbStorage, SuiviTravauxService suivi,
+                          BoiteNotificationsService notifications, StatistiquesService statistiques) {
         this.dbStorage = dbStorage;
         this.suivi = suivi;
         this.notifications = notifications;
+        this.statistiques = statistiques;
     }
 
     @GetMapping("/candidatures")
@@ -53,7 +61,14 @@ public class StpmController {
     public PaginatedResponse<Map<String, Object>> consulterCandidatures(
             @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         Page<CandidatureEntity> resultat = dbStorage.findAllCandidatures(page, size);
-        return new PaginatedResponse<>(resultat.map(CandidatureJson::de).getContent(), page, size, resultat.getTotalElements());
+        Map<Long, Reputation> reputations = statistiques.reputations();
+        return new PaginatedResponse<>(resultat.map(c -> {
+            Map<String, Object> json = CandidatureJson.de(c);
+            Reputation reputation = reputations.get(c.getPrestataire().getId());
+            json.put("noteMoyenne", reputation == null ? null : reputation.moyenne());
+            json.put("nombreAvis", reputation == null ? 0 : reputation.nombre());
+            return json;
+        }).getContent(), page, size, resultat.getTotalElements());
     }
 
     @PutMapping("/candidatures/{id}/valider")
@@ -69,16 +84,24 @@ public class StpmController {
     }
 
     @GetMapping("/problemes")
-    @Operation(summary = "View all open problems", description = "Paginated list, most recent first")
+    @Operation(summary = "View problems", description = "Open ones by default, etape=TERMINE for finished ones. recherche ignores accents and case")
     @Transactional(readOnly = true)
     public PaginatedResponse<Map<String, Object>> consulterProblemes(
+            @RequestParam(defaultValue = "") String recherche,
+            @RequestParam(required = false) TypeTravaux type,
+            @RequestParam(required = false) Priorite priorite,
+            @RequestParam(required = false) EtapeSignalement etape,
+            @RequestParam(defaultValue = "recents") Tri tri,
             @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
-        Page<ProblemeEntity> resultat = dbStorage.findNonResolus(page, size);
-        return new PaginatedResponse<>(resultat.map(p -> {
-            Map<String, Object> json = ProblemeJson.de(p);
-            json.put("etape", EtapeSignalement.de(p).name());
-            return json;
-        }).getContent(), page, size, resultat.getTotalElements());
+        Page<ProblemeEntity> resultat = dbStorage.chercherProblemes(
+            new FiltreProblemes(recherche, type, priorite, etape, false, tri), page, size);
+        return new PaginatedResponse<>(resultat.map(ProblemeJson::de).getContent(), page, size, resultat.getTotalElements());
+    }
+
+    @GetMapping("/statistiques")
+    @Operation(summary = "Figures for the city dashboard", description = "Counted from the reports and projects at the time of the call")
+    public StatistiquesService.Bilan consulterStatistiques() {
+        return statistiques.bilan();
     }
 
     @PutMapping("/problemes/{id}/priorite")

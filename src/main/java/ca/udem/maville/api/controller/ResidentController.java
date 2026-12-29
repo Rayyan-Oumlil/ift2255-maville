@@ -2,27 +2,24 @@ package ca.udem.maville.api.controller;
 
 import ca.udem.maville.api.dto.PaginatedResponse;
 import ca.udem.maville.api.dto.ProblemeRequest;
-import ca.udem.maville.entity.AbonnementEntity;
 import ca.udem.maville.entity.ProblemeEntity;
-import ca.udem.maville.modele.EtapeSignalement;
-import ca.udem.maville.service.BoiteNotificationsService;
+import ca.udem.maville.service.*;
+import ca.udem.maville.service.AbonnementService.Sujet;
 import ca.udem.maville.service.BoiteNotificationsService.Boite;
-import ca.udem.maville.service.DatabaseStorageService;
-import ca.udem.maville.service.Dates;
-import ca.udem.maville.service.SuiviTravauxService;
-import ca.udem.maville.service.TravauxVilleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.constraints.*;
+import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
-import java.util.*;
+import java.io.IOException;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * REST Controller for residents
@@ -31,19 +28,30 @@ import java.util.*;
 @RequestMapping("/api/residents")
 @Tag(name = "Residents", description = "Endpoints for residents: report problems, view public works and notifications")
 public class ResidentController {
-    private static final Logger logger = LoggerFactory.getLogger(ResidentController.class);
+    public record Suivi(@NotNull(message = "Choisissez un quartier ou un type") Sujet type,
+                        @NotBlank(message = "Choisissez une valeur") String valeur) {}
+    public record Avis(@NotNull(message = "Choisissez une note") @Min(value = 1, message = NOTE) @Max(value = 5, message = NOTE) Integer note,
+                       @Size(max = 500, message = "Le commentaire contient au plus 500 caractères") String commentaire) {}
+    public record Reouverture(@NotBlank(message = RAISON) @Size(min = 10, max = 500, message = RAISON) String raison) {}
+
+    private static final String NOTE = "La note va de 1 à 5";
+    private static final String RAISON = "Expliquez ce qui ne va pas, en 10 à 500 caractères";
 
     private final DatabaseStorageService dbStorage;
     private final SuiviTravauxService suivi;
     private final TravauxVilleService travaux;
     private final BoiteNotificationsService notifications;
+    private final AbonnementService abonnements;
+    private final PhotoService photos;
 
-    public ResidentController(DatabaseStorageService dbStorage, SuiviTravauxService suivi,
-                              TravauxVilleService travaux, BoiteNotificationsService notifications) {
+    public ResidentController(DatabaseStorageService dbStorage, SuiviTravauxService suivi, TravauxVilleService travaux,
+                              BoiteNotificationsService notifications, AbonnementService abonnements, PhotoService photos) {
         this.dbStorage = dbStorage;
         this.suivi = suivi;
         this.travaux = travaux;
         this.notifications = notifications;
+        this.abonnements = abonnements;
+        this.photos = photos;
     }
 
     @PostMapping("/problemes")
@@ -59,14 +67,11 @@ public class ResidentController {
     public Map<String, Object> consulterSignalements(@PathVariable String email) {
         return Map.of("data", dbStorage.findProblemesByResident(email).stream()
             .sorted(Comparator.comparing(ProblemeEntity::getDateSignalement).reversed())
-            .map(p -> Map.of(
-                "id", p.getId(),
-                "lieu", p.getLieu(),
-                "description", Objects.toString(p.getDescription(), ""),
-                "type", p.getTypeProbleme().getDescription(),
-                "date", Dates.iso(p.getDateSignalement()),
-                "etape", EtapeSignalement.de(p).name()))
-            .toList());
+            .map(p -> {
+                Map<String, Object> json = ProblemeJson.de(p);
+                json.put("note", p.getNote());
+                return json;
+            }).toList());
     }
 
     @GetMapping("/travaux")
@@ -83,6 +88,16 @@ public class ResidentController {
         PaginatedResponse<Map<String, Object>> reponse = new PaginatedResponse<>(
             tous.stream().skip((long) page * size).limit(size).toList(), page, size, tous.size());
         reponse.setAvertissement(resultat.avertissement());
+        return reponse;
+    }
+
+    @GetMapping("/travaux/carte")
+    @Operation(summary = "Points for the map", description = "City permits, MaVille projects not finished and reports waiting for a company")
+    public Map<String, Object> consulterCarte(@RequestParam(required = false) String recherche) {
+        TravauxVilleService.Resultat resultat = travaux.points(recherche);
+        Map<String, Object> reponse = new HashMap<>();
+        reponse.put("points", resultat.travaux());
+        reponse.put("avertissement", resultat.avertissement());
         return reponse;
     }
 
@@ -111,97 +126,49 @@ public class ResidentController {
         return notifications.vider(Boite.resident(email));
     }
 
-    @PostMapping("/{email}/abonnements")
-    @Transactional
-    public ResponseEntity<?> creerAbonnement(@PathVariable String email, @RequestBody Map<String, Object> requestData) {
-        String type = (String) requestData.get("type");
-        String valeur = (String) requestData.get("valeur");
-        
-        dbStorage.createAbonnement(email, type, valeur);
-        
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", true);
-        response.put("message", "Abonnement créé avec succès");
-        return ResponseEntity.ok(response);
-    }
-    
     @GetMapping("/{email}/abonnements")
-    public ResponseEntity<?> consulterAbonnements(@PathVariable String email) {
-        List<AbonnementEntity> mesAbonnements = dbStorage.findAbonnementsByResident(email);
-        
-        List<Map<String, Object>> abonnementsJson = new ArrayList<>();
-        for (AbonnementEntity a : mesAbonnements) {
-            Map<String, Object> abo = new HashMap<>();
-            abo.put("type", a.getType());
-            abo.put("valeur", a.getValeur());
-            abonnementsJson.add(abo);
-        }
-        
-        Map<String, Object> response = new HashMap<>();
-        response.put("abonnements", abonnementsJson);
-        response.put("total", abonnementsJson.size());
-        return ResponseEntity.ok(response);
+    @Operation(summary = "View followed neighbourhoods and types of works")
+    public Map<String, Object> consulterAbonnements(@PathVariable String email) {
+        return Map.of("abonnements", abonnements.de(email).stream()
+            .map(a -> Map.of("type", a.getType(), "valeur", a.getValeur())).toList());
     }
-    
-    @GetMapping("/{email}/preferences")
-    @Operation(summary = "Get resident preferences")
-    public ResponseEntity<?> getPreferences(@PathVariable @org.springframework.lang.NonNull String email) {
-        try {
-            ca.udem.maville.entity.PreferenceEntity prefs = dbStorage.findOrCreatePreferencesByEmail(email);
-            
-            Map<String, Object> response = new HashMap<>();
-            Boolean notificationsEmail = prefs.getNotificationsEmail();
-            Boolean notificationsQuartier = prefs.getNotificationsQuartier();
-            List<String> notificationsType = prefs.getNotificationsType();
-            response.put("success", true);
-            response.put("preferences", Map.of(
-                "notificationsEmail", notificationsEmail != null ? notificationsEmail : true,
-                "notificationsQuartier", notificationsQuartier != null ? notificationsQuartier : true,
-                "notificationsType", notificationsType != null ? notificationsType : new ArrayList<>()
-            ));
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("Erreur lors de la récupération des préférences pour {}", email, e);
-            Map<String, Object> error = new HashMap<>();
-            error.put("success", false);
-            error.put("message", "Erreur lors de la récupération des préférences");
-            return ResponseEntity.status(500).body(error);
-        }
+
+    @PostMapping("/{email}/abonnements")
+    @Operation(summary = "Follow a neighbourhood or a type of works", description = "New works there create a notification")
+    public Map<String, Object> suivre(@PathVariable String email, @Valid @RequestBody Suivi suivi) {
+        abonnements.suivre(email, suivi.type(), suivi.valeur());
+        return Map.of("success", true, "message", "Suivi ajouté");
     }
-    
-    @PutMapping("/{email}/preferences")
-    @Transactional
-    @Operation(summary = "Update resident preferences")
-    public ResponseEntity<?> modifierPreferences(@PathVariable String email, @RequestBody Map<String, Object> preferences) {
-        try {
-            Boolean notificationsEmail = preferences.get("notificationsEmail") != null 
-                ? (Boolean) preferences.get("notificationsEmail") : null;
-            Boolean notificationsQuartier = preferences.get("notificationsQuartier") != null 
-                ? (Boolean) preferences.get("notificationsQuartier") : null;
-            @SuppressWarnings("unchecked")
-            List<String> notificationsType = preferences.get("notificationsType") != null 
-                ? (List<String>) preferences.get("notificationsType") : null;
-            
-            ca.udem.maville.entity.PreferenceEntity savedPrefs = dbStorage.savePreferences(
-                email, null, notificationsEmail, notificationsQuartier, notificationsType
-            );
-            
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "Préférences mises à jour avec succès");
-            response.put("preferences", Map.of(
-                "notificationsEmail", savedPrefs.getNotificationsEmail(),
-                "notificationsQuartier", savedPrefs.getNotificationsQuartier(),
-                "notificationsType", savedPrefs.getNotificationsType()
-            ));
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("Erreur lors de la mise à jour des préférences pour {}", email, e);
-            Map<String, Object> error = new HashMap<>();
-            error.put("success", false);
-            error.put("message", "Erreur lors de la mise à jour des préférences: " + e.getMessage());
-            return ResponseEntity.status(500).body(error);
-        }
+
+    @DeleteMapping("/{email}/abonnements")
+    public Map<String, Object> oublier(@PathVariable String email, @RequestParam Sujet type, @RequestParam String valeur) {
+        abonnements.oublier(email, type, valeur);
+        return Map.of("success", true, "message", "Suivi retiré");
+    }
+
+    @PutMapping("/{email}/problemes/{id}/avis")
+    @Operation(summary = "Confirm a finished repair and rate it from 1 to 5", description = "Once, by the resident who reported it")
+    public Map<String, Object> donnerAvis(@PathVariable String email, @PathVariable Long id, @Valid @RequestBody Avis avis) {
+        suivi.confirmer(email, id, avis.note(), avis.commentaire());
+        return Map.of("success", true, "message", "Merci pour votre avis");
+    }
+
+    @PutMapping("/{email}/problemes/{id}/rouvrir")
+    @Operation(summary = "Say that a finished repair did not solve the problem", description = "The same company takes the project back")
+    public Map<String, Object> rouvrir(@PathVariable String email, @PathVariable Long id, @Valid @RequestBody Reouverture demande) {
+        suivi.rouvrir(email, id, demande.raison().strip());
+        return Map.of("success", true, "message", "Signalement rouvert");
+    }
+
+    @PostMapping(path = "/{email}/problemes/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Add a photo to a report", description = "JPEG or PNG, up to 3 per report, deleted after 7 days")
+    public Map<String, Object> ajouterPhoto(@PathVariable String email, @PathVariable Long id, @RequestPart MultipartFile photo) throws IOException {
+        return Map.of("success", true, "photoId", photos.ajouter(email, id, photo.getBytes()));
+    }
+
+    @DeleteMapping("/{email}/problemes/{id}/photos/{photoId}")
+    public Map<String, Object> supprimerPhoto(@PathVariable String email, @PathVariable Long id, @PathVariable Long photoId) {
+        photos.supprimer(email, id, photoId);
+        return Map.of("success", true, "message", "Photo supprimée");
     }
 }
-

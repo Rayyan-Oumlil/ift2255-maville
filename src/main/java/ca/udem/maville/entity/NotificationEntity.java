@@ -25,11 +25,9 @@ public class NotificationEntity {
     @Column(nullable = false)
     private boolean lu = false;
     
-    @Column(name = "resident_email")
-    private String residentEmail;
-    
-    @Column(name = "projet_id")
-    private Long projetId;
+    /** Le signalement dont parle le message, pour y mener d'un clic. */
+    @Column(name = "probleme_id")
+    private Long problemeId;
     
     @Column(name = "type_destinataire")
     private String typeDestinataire; // "RESIDENT", "PRESTATAIRE", "STPM"
@@ -38,17 +36,6 @@ public class NotificationEntity {
     private String destinataire; // Email ou NEQ selon le type
     
     public NotificationEntity() {}
-    
-    public NotificationEntity(String message, String typeChangement, String residentEmail, 
-                              Long projetId, String typeDestinataire) {
-        this.message = message;
-        this.typeChangement = typeChangement;
-        this.residentEmail = residentEmail;
-        this.projetId = projetId;
-        this.typeDestinataire = typeDestinataire;
-        this.dateCreation = LocalDateTime.now();
-        this.lu = false;
-    }
     
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -65,25 +52,12 @@ public class NotificationEntity {
     public boolean isLu() { return lu; }
     public void setLu(boolean lu) { this.lu = lu; }
     
-    public String getResidentEmail() { return residentEmail; }
-    public void setResidentEmail(String residentEmail) { this.residentEmail = residentEmail; }
-    
-    public Long getProjetId() { return projetId; }
-    public void setProjetId(Long projetId) { this.projetId = projetId; }
+    public Long getProblemeId() { return problemeId; }
+    public void setProblemeId(Long problemeId) { this.problemeId = problemeId; }
     
     public String getTypeDestinataire() { return typeDestinataire; }
     public void setTypeDestinataire(String typeDestinataire) { this.typeDestinataire = typeDestinataire; }
     
     public String getDestinataire() { return destinataire; }
     public void setDestinataire(String destinataire) { this.destinataire = destinataire; }
-    
-    // Méthodes utilitaires
-    public boolean estPourStmp() {
-        return "STPM".equals(typeDestinataire);
-    }
-    
-    public boolean estPourPrestataire() {
-        return "PRESTATAIRE".equals(typeDestinataire);
-    }
 }
-

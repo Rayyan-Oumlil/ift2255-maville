@@ -40,6 +40,16 @@ public class ProblemeEntity {
     
     @Column(nullable = false)
     private boolean resolu = false;
+
+    /** Point choisi sur la carte, absent si le résident n'a donné qu'une adresse. */
+    private Double latitude;
+    private Double longitude;
+
+    /** Avis du résident sur la réparation, de 1 à 5. */
+    private Integer note;
+
+    @Column(columnDefinition = "TEXT")
+    private String avis;
     
     @ManyToMany(mappedBy = "problemes")
     private List<CandidatureEntity> candidatures = new ArrayList<>();
@@ -60,6 +70,22 @@ public class ProblemeEntity {
         this.resolu = false;
     }
     
+    public Double getLatitude() { return latitude; }
+    public Double getLongitude() { return longitude; }
+
+    public void placer(Double latitude, Double longitude) {
+        this.latitude = latitude;
+        this.longitude = longitude;
+    }
+
+    public Integer getNote() { return note; }
+    public String getAvis() { return avis; }
+
+    public void noter(Integer note, String avis) {
+        this.note = note;
+        this.avis = avis;
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     

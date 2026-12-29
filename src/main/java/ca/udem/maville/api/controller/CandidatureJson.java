@@ -23,6 +23,7 @@ final class CandidatureJson {
         json.put("dateDebut", Objects.toString(c.getDateDebutPrevue(), null));
         json.put("dateFin", Objects.toString(c.getDateFinPrevue(), null));
         json.put("lieux", c.getProblemes().stream().map(ProblemeEntity::getLieu).toList());
+        json.put("problemeId", c.getProblemes().getFirst().getId());
         return json;
     }
 }
