@@ -6,22 +6,16 @@ import { useRouter } from "next/navigation"
 import { useEffect } from "react"
 
 export function ProtectedRoute({ role, children }: { role?: Role; children: React.ReactNode }) {
-  const { isAuthenticated, isLoading, userType } = useAuth()
+  const { isLoading, userType } = useAuth()
   const router = useRouter()
-  const wrongRole = Boolean(role && userType && userType !== role)
-  const redirectTo = !isAuthenticated ? "/login" : wrongRole && userType ? HOME[userType] : null
+  const redirectTo = !userType ? "/login" : role && userType !== role ? HOME[userType] : null
 
   useEffect(() => {
     if (!isLoading && redirectTo) router.replace(redirectTo)
   }, [isLoading, redirectTo, router])
 
   if (isLoading || redirectTo) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-muted-foreground">Chargement...</p>
-      </div>
-    )
+    return <p role="status" className="p-6 text-muted-foreground">Chargement...</p>
   }
-
   return <>{children}</>
 }

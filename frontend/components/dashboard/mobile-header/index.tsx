@@ -13,7 +13,7 @@ export function MobileHeader() {
   return (
     <div className="lg:hidden h-header-mobile sticky top-0 z-50 bg-background/95 backdrop-blur-sm border-b border-border">
       <div className="flex items-center justify-between px-4 py-3">
-        <SidebarTrigger />
+        <SidebarTrigger aria-label="Ouvrir le menu" />
         <span className="rounded bg-primary px-3 py-1 text-sm font-display text-primary-foreground">MAVILLE</span>
         <Button asChild variant="secondary" size="icon" className="relative">
           <Link href="/notifications" aria-label={`Notifications (${unreadCount} non lues)`}>

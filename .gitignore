@@ -49,3 +49,8 @@ frontend/.next/
 ### Documentation locale (non poussée sur GitHub) ###
 docs/NEXT_STEPS.md
 docs/ANALYSE_PROJET.md
+
+frontend/next-env.d.ts
+frontend/test-results/
+frontend/playwright-report/
+frontend/tsconfig.tsbuildinfo

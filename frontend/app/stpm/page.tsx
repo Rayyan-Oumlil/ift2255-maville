@@ -1,37 +1,39 @@
 "use client"
 
+import { useState } from "react"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ProtectedRoute } from "@/components/ProtectedRoute"
 import DashboardPageLayout from "@/components/dashboard/layout"
+import { PAGE_SIZE, QueryState, ShowMore } from "@/components/query-state"
+import { stageLabel } from "@/components/report-progress"
 import CuteRobotIcon from "@/components/icons/cute-robot"
 import { Badge } from "@/components/ui/badge"
-import { useApiMutation, useApiQuery } from "@/hooks/use-api-query"
+import { NativeSelect } from "@/components/ui/native-select"
+import { useApiMutation } from "@/hooks/use-api-mutation"
 import * as api from "@/lib/api"
-import { formatDate } from "@/lib/roles"
+import { formatDate } from "@/lib/format"
 
-type Priority = "FAIBLE" | "MOYENNE" | "ELEVEE"
-
-const PRIORITIES: { value: Priority; label: string }[] = [
+const PRIORITIES: { value: api.Priorite; label: string }[] = [
   { value: "FAIBLE", label: "Faible" },
   { value: "MOYENNE", label: "Moyenne" },
   { value: "ELEVEE", label: "Élevée" },
 ]
 
 export default function StpmPage() {
-  const { data, isLoading, error } = useApiQuery(["problemes", "stpm"], () => api.getStpmProblemes({ page: 0, size: 50 }))
-  const problems = data?.data ?? []
-  const mutation = useApiMutation(
-    ({ id, priority }: { id: number; priority: Priority }) => api.modifierPrioriteProbleme(id, priority),
-    { onSuccess: () => toast.success("Priorité modifiée") },
+  const [size, setSize] = useState(PAGE_SIZE)
+  const query = useQuery({ queryKey: ["problemes-ville", size], queryFn: () => api.getProblemesVille(size), placeholderData: keepPreviousData })
+  const change = useApiMutation(
+    ({ id, priority }: { id: number; priority: api.Priorite }) => api.changerPriorite(id, priority),
+    () => toast.success("Priorité modifiée"),
   )
+  const problems = query.data?.data ?? []
 
   return (
     <ProtectedRoute role="STPM">
       <DashboardPageLayout header={{ title: "Problèmes", description: "Fixez la priorité de chaque signalement", icon: CuteRobotIcon }}>
+        <QueryState query={query} isEmpty={problems.length === 0} empty="Aucun problème en cours." />
         <div className="space-y-2">
-          {isLoading && <p className="text-sm text-muted-foreground">Chargement...</p>}
-          {error && <p className="text-sm text-destructive">{error.message}</p>}
-          {!isLoading && !error && problems.length === 0 && <p className="text-sm text-muted-foreground">Aucun problème.</p>}
           {problems.map((problem) => (
             <article key={problem.id} className="rounded border bg-card p-4 transition-colors hover:border-pop">
               <h2 className="font-medium break-words">{problem.lieu}</h2>
@@ -40,24 +42,30 @@ export default function StpmPage() {
                 Signalé par {problem.declarant} le {formatDate(problem.date)}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge variant="outline">{problem.type}</Badge>
+                <Badge variant="outline" className="whitespace-normal">{problem.type}</Badge>
+                <Badge variant="secondary">{stageLabel(problem.etape)}</Badge>
                 <label className="ml-auto flex items-center gap-2 text-sm">
                   Priorité
-                  <select
-                    className="min-h-11 rounded border bg-background px-2"
-                    disabled={mutation.isPending}
-                    value={PRIORITIES.find((p) => p.label === problem.priorite)?.value ?? "MOYENNE"}
-                    onChange={(e) => mutation.mutate({ id: problem.id, priority: e.target.value as Priority })}
+                  <NativeSelect
+                    aria-label={`Priorité : ${problem.lieu}`}
+                    disabled={change.isPending}
+                    value={
+                      change.isPending && change.variables.id === problem.id
+                        ? change.variables.priority
+                        : PRIORITIES.find((p) => p.label === problem.priorite)?.value
+                    }
+                    onChange={(e) => change.mutate({ id: problem.id, priority: e.target.value as api.Priorite })}
                   >
                     {PRIORITIES.map((p) => (
                       <option key={p.value} value={p.value}>{p.label}</option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </label>
               </div>
             </article>
           ))}
         </div>
+        <ShowMore shown={problems.length} total={query.data?.totalItems ?? 0} loading={query.isPlaceholderData} onClick={() => setSize((n) => n + PAGE_SIZE)} />
       </DashboardPageLayout>
     </ProtectedRoute>
   )

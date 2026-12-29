@@ -1,44 +1,36 @@
 "use client"
 
+import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/contexts/AuthContext"
-import { useApiMutation, useApiQuery } from "@/hooks/use-api-query"
+import { useApiMutation } from "@/hooks/use-api-mutation"
 import * as api from "@/lib/api"
 
+function inboxPath({ user, userType }: ReturnType<typeof useAuth>) {
+  if (userType === "RESIDENT") return `/residents/${encodeURIComponent(user!.email!)}`
+  if (userType === "PRESTATAIRE") return `/prestataires/${encodeURIComponent(user!.neq!)}`
+  return userType === "STPM" ? "/stpm" : null
+}
+
 export function useInbox() {
-  const { user, userType } = useAuth()
-
-  const base =
-    userType === "RESIDENT" && user?.email
-      ? `/residents/${encodeURIComponent(user.email)}`
-      : userType === "PRESTATAIRE" && user?.neq
-        ? `/prestataires/${encodeURIComponent(user.neq)}`
-        : userType === "STPM"
-          ? "/stpm"
-          : null
-
-  const query = useApiQuery(
-    ["notifications", base ?? ""],
-    () => {
-      if (userType === "RESIDENT") return api.getResidentNotifications(user!.email!)
-      if (userType === "PRESTATAIRE") return api.getPrestataireNotifications(user!.neq!)
-      return api.getStpmNotifications()
-    },
-    { enabled: base !== null, refetchInterval: 30_000 },
-  )
-
-  const notifications = [...(query.data?.notifications ?? [])].sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-  )
-
-  const markRead = useApiMutation((id: string) => api.markNotificationRead(base!, id))
-  const remove = useApiMutation((id: string) => api.deleteNotification(base!, id))
+  const box = inboxPath(useAuth())
+  const query = useQuery({
+    queryKey: ["notifications", box],
+    queryFn: () => api.getNotifications(box!),
+    enabled: box !== null,
+    refetchInterval: 15_000,
+  })
+  const markRead = useApiMutation((id: string) => api.marquerLue(box!, id))
+  const markAllRead = useApiMutation(() => api.marquerToutesLues(box!))
+  const remove = useApiMutation((id: string) => api.supprimerNotification(box!, id))
+  const notifications = query.data?.notifications
 
   return {
+    box,
+    query,
     notifications,
-    unreadCount: notifications.filter((n) => !n.lu).length,
-    isLoading: query.isLoading,
-    error: query.error,
-    markRead: markRead.mutate,
-    remove: remove.mutate,
+    unreadCount: notifications?.filter((n) => !n.lu).length ?? 0,
+    markRead,
+    markAllRead,
+    remove,
   }
 }

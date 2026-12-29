@@ -22,3 +22,7 @@ export default function ReportProgress({ stage }: { stage: ReportStage }) {
     </ol>
   )
 }
+
+export function stageLabel(stage: ReportStage) {
+  return STEPS.find((step) => step.key === stage)!.label
+}

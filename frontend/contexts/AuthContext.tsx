@@ -1,97 +1,60 @@
 "use client"
 
-import { createContext, useContext, useState, useEffect } from "react"
+import { createContext, useContext, useEffect, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { login as signIn, type Session } from "@/lib/api"
 
-export type UserType = "RESIDENT" | "PRESTATAIRE" | "STPM" | null
-
-export interface User {
-  id: number
-  email?: string
-  neq?: string
-  nom: string
-}
+const STORAGE_KEY = "auth"
 
 interface AuthContextType {
-  user: User | null
-  userType: UserType
-  isAuthenticated: boolean
+  user: Session["user"] | null
+  userType: Session["type"] | null
   isLoading: boolean
-  login: (identifier: string, password: string) => Promise<boolean>
+  login: (identifier: string, password: string) => Promise<Session>
   logout: () => void
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
+function readSaved(): Session | null {
+  const saved = localStorage.getItem(STORAGE_KEY)
+  if (!saved) return null
+  try {
+    const session = JSON.parse(saved) as Session
+    if (session.type && session.user) return session
+  } catch {
+    // contenu illisible : traité comme une session absente
+  }
+  localStorage.removeItem(STORAGE_KEY)
+  return null
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
-  const [userType, setUserType] = useState<UserType>(null)
+  const [session, setSession] = useState<Session | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const queryClient = useQueryClient()
 
   useEffect(() => {
-    // Charger depuis localStorage au démarrage
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("auth")
-      if (saved) {
-        try {
-          const { user, type } = JSON.parse(saved)
-          setUser(user)
-          setUserType(type)
-        } catch (e) {
-          // Ignorer les erreurs de parsing
-          localStorage.removeItem("auth")
-        }
-      }
-      // Marquer le chargement comme terminé
-      setIsLoading(false)
-    } else {
-      setIsLoading(false)
-    }
+    setSession(readSaved())
+    setIsLoading(false)
   }, [])
 
   const login = async (identifier: string, password: string) => {
-    try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:7000/api';
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, password }),
-      })
-      
-      const data = await response.json()
-      if (data.success) {
-        setUser(data.user)
-        setUserType(data.type)
-        if (typeof window !== "undefined") {
-          localStorage.setItem("auth", JSON.stringify({ user: data.user, type: data.type }))
-        }
-        return true
-      }
-      return false
-    } catch (error) {
-      console.error("Erreur lors de la connexion:", error)
-      return false
-    }
+    const { type, user } = await signIn(identifier, password)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ type, user }))
+    queryClient.clear()
+    setSession({ type, user })
+    return { type, user }
   }
 
   const logout = () => {
-    // Nettoyer immédiatement l'état et le localStorage
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("auth")
-    }
-    // Mettre à jour l'état de manière synchrone
-    setUser(null)
-    setUserType(null)
+    localStorage.removeItem(STORAGE_KEY)
+    queryClient.clear()
+    setSession(null)
   }
 
   return (
-    <AuthContext.Provider value={{
-      user,
-      userType,
-      isAuthenticated: !!user,
-      isLoading,
-      login,
-      logout,
-    }}>
+    <AuthContext.Provider value={{ user: session?.user ?? null, userType: session?.type ?? null, isLoading, login, logout }}>
       {children}
     </AuthContext.Provider>
   )
