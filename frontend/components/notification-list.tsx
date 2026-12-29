@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { QueryState } from "@/components/query-state"
 import { useInbox } from "@/hooks/use-inbox"
@@ -22,6 +23,11 @@ export default function NotificationList() {
             <p className="text-sm break-words">{n.message}</p>
             <p className="mt-1 text-xs text-muted-foreground">{formatDate(n.date)}</p>
             <div className="mt-2 flex flex-wrap gap-2">
+              {n.problemeId && (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/signalements/${n.problemeId}`} onClick={() => { if (!n.lu) markRead.mutate(n.id) }}>Voir</Link>
+                </Button>
+              )}
               {!n.lu && (
                 <Button size="sm" variant="secondary" disabled={markRead.isPending} onClick={() => markRead.mutate(n.id)}>Marquer comme lue</Button>
               )}

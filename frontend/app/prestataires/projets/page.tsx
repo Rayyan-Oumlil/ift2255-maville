@@ -1,11 +1,13 @@
 "use client"
 
+import Link from "next/link"
 import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ProtectedRoute } from "@/components/ProtectedRoute"
 import { ConfirmButton } from "@/components/confirm-button"
 import DashboardPageLayout from "@/components/dashboard/layout"
 import { QueryState } from "@/components/query-state"
+import { Stars } from "@/components/stars"
 import ProcessorIcon from "@/components/icons/proccesor"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -37,7 +39,7 @@ export default function PrestatairesProjetsPage() {
           {projects.map((project) => (
             <article key={project.id} className="flex flex-col gap-3 rounded border bg-card p-4 transition-colors hover:border-pop sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
-                <h2 className="font-medium break-words">{project.localisation}</h2>
+                <h2 className="font-medium break-words"><Link href={`/signalements/${project.problemeId}`} className="hover:underline">{project.localisation}</Link></h2>
                 <p className="mt-1 text-sm text-muted-foreground break-words">{project.description}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {project.dateFinReelle ? `Terminé le ${formatDate(project.dateFinReelle)}` : formatPeriod(project.dateDebut, project.dateFin)}
@@ -45,6 +47,7 @@ export default function PrestatairesProjetsPage() {
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Badge variant={project.statut === "En cours" ? "default" : project.statut === "Terminé" ? "outline-success" : "secondary"}>{project.statut}</Badge>
                   {project.cout !== null && <Badge variant="outline">{formatCost(project.cout)}</Badge>}
+                  {project.note !== null && <Stars note={project.note} />}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">

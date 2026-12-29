@@ -15,14 +15,16 @@ export const testPlace = () => `${Date.now()}${Math.floor(Math.random() * 1000)}
 
 export const card = (page: Page, text: string) => page.getByRole('article').filter({ hasText: text });
 
-export async function report(page: Page, place: string) {
+export async function report(page: Page, place: string, extra?: () => Promise<void>) {
   await enterAs(page, 'résident');
   await page.goto('/residents/signaler');
   await page.getByLabel('Type de problème').selectOption({ label: 'Chaussée, nid-de-poule' });
-  await page.getByLabel('Lieu du problème').fill(place);
+  await page.getByLabel('Lieu du problème').fill(place.replace(/, Villeray$/, ''));
+  await page.getByLabel('Quartier', { exact: true }).selectOption('Villeray');
   await page.getByLabel('Description du problème').fill('Un grand trou dans la chaussée');
+  await extra?.();
   await page.getByRole('button', { name: 'Signaler le problème' }).click();
-  await page.waitForURL(/signalements/);
+  await page.waitForURL(/\/signalements\/\d+$/);
   await expect(card(page, place)).toContainText('Travaux routiers');
 }
 
@@ -44,4 +46,27 @@ export async function apply(page: Page, place: string) {
   await problem.getByLabel(/Coût estimé/).fill('900.50');
   await problem.getByRole('button', { name: 'Envoyer ma candidature' }).click();
   await expect(problem.getByText('Candidature envoyée')).toBeVisible();
+}
+
+export async function finishWorks(page: Page, place: string) {
+  await apply(page, place);
+  await enterAs(page, 'agent de la Ville');
+  await card(page, place).getByRole('button', { name: 'Accepter' }).click();
+  await expect(page.getByText('Candidature acceptée, projet créé')).toBeVisible();
+  await enterAs(page, 'prestataire');
+  await page.goto('/prestataires/projets');
+  await card(page, place).getByRole('button', { name: 'Démarrer' }).click();
+  await end(page, place);
+}
+
+export async function end(page: Page, place: string) {
+  await card(page, place).getByRole('button', { name: 'Terminer' }).click();
+  await card(page, place).getByRole('button', { name: 'Confirmer' }).click();
+  await expect(card(page, place)).toContainText('Terminé le');
+}
+
+export async function openMine(page: Page, place: string) {
+  await enterAs(page, 'résident');
+  await card(page, place).getByRole('link', { name: place }).click();
+  await page.waitForURL(/\/signalements\/\d+$/);
 }

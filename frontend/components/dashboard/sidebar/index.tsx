@@ -54,6 +54,7 @@ const MENU: Record<Role, { title: string; url: string; icon: React.ElementType }
   STPM: [
     { title: "Candidatures", url: "/stpm/candidatures", icon: CuteRobotIcon },
     { title: "Problèmes", url: "/stpm", icon: BracketsIcon },
+    { title: "Tableau de bord", url: "/stpm/tableau", icon: ProcessorIcon },
     NOTIFICATIONS,
   ],
 };

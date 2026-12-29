@@ -2,9 +2,9 @@ import { test, expect } from '@playwright/test';
 import { enterAs, type Role } from './helpers';
 
 const PAGES: Record<Role, string[]> = {
-  'résident': ['/residents/signalements', '/residents/signaler', '/residents', '/notifications'],
+  'résident': ['/residents/signalements', '/residents/signaler', '/residents', '/signalements/1', '/notifications'],
   'prestataire': ['/prestataires', '/prestataires/candidatures', '/prestataires/projets', '/notifications'],
-  'agent de la Ville': ['/stpm/candidatures', '/stpm', '/notifications'],
+  'agent de la Ville': ['/stpm/candidatures', '/stpm', '/stpm/tableau', '/signalements/1', '/notifications'],
 };
 
 for (const [role, pages] of Object.entries(PAGES) as [Role, string[]][]) {
@@ -63,6 +63,7 @@ test('the report form explains what is missing and sends nothing', async ({ page
   await page.getByRole('button', { name: 'Signaler le problème' }).click();
   await expect(page.getByText('Choisissez un type de problème.')).toBeVisible();
   await expect(page.getByText("Indiquez l'adresse ou l'intersection.")).toBeVisible();
+  await expect(page.getByText('Choisissez un quartier.')).toBeVisible();
   await expect(page.getByText(/10 caractères ou plus/)).toBeVisible();
   await expect(page).toHaveURL(/signaler$/);
 });
@@ -70,6 +71,7 @@ test('the report form explains what is missing and sends nothing', async ({ page
 test('roadworks can be searched and listed further', async ({ page }) => {
   await enterAs(page, 'résident');
   await page.goto('/residents');
+  await page.getByRole('button', { name: 'liste' }).click();
   await expect(page.getByRole('article')).toHaveCount(20);
   await page.getByRole('button', { name: /Afficher plus/ }).click();
   await expect(page.getByRole('article')).toHaveCount(40);

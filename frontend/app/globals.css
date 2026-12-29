@@ -39,6 +39,11 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
 
+  /* Les trois couleurs des graphiques et de la carte, choisies pour rester distinctes avec un daltonisme. */
+  --color-chart-blue: #3987e5;
+  --color-chart-green: #199e70;
+  --color-chart-orange: #c98500;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -160,4 +165,13 @@
   html {
     font-size: 1.2em;
   }
+}
+
+/* Le fond de carte clair d'OpenStreetMap, assombri pour aller avec le site. */
+.leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85);
+}
+.leaflet-container {
+  background: var(--card);
+  font: inherit;
 }

@@ -17,7 +17,7 @@ export function InboxToasts() {
       const { ids } = seen.current
       notifications
         .filter((n) => !n.lu && !ids.has(n.id))
-        .forEach((n) => toast(n.message, { action: { label: "Voir", onClick: () => router.push("/notifications") } }))
+        .forEach((n) => toast(n.message, { action: { label: "Voir", onClick: () => router.push(n.problemeId ? `/signalements/${n.problemeId}` : "/notifications") } }))
     }
     seen.current = { box, ids: new Set(notifications.map((n) => n.id)) }
   }, [box, notifications, router])
