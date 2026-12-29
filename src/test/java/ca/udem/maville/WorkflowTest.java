@@ -1,14 +1,14 @@
 package ca.udem.maville;
 
 import ca.udem.maville.api.MontrealApiService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -31,8 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
     "spring.datasource.url=jdbc:h2:mem:workflow;DB_CLOSE_DELAY=-1",
     "spring.datasource.username=sa",
     "spring.datasource.password=",
-    "spring.datasource.driver-class-name=org.h2.Driver",
-    "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect"
+    "spring.datasource.driver-class-name=org.h2.Driver"
 })
 @AutoConfigureMockMvc
 class WorkflowTest {
@@ -40,7 +39,7 @@ class WorkflowTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
-    @MockBean MontrealApiService montreal;
+    @MockitoBean MontrealApiService montreal;
 
     @BeforeEach
     void cityData() {
@@ -90,14 +89,14 @@ class WorkflowTest {
     }
 
     private boolean told(String inbox, String text) throws Exception {
-        return call(200, get(inbox + "/notifications"), null).get("notifications").findValuesAsText("message").stream()
+        return call(200, get(inbox + "/notifications"), null).get("notifications").findValuesAsString("message").stream()
             .anyMatch(message -> message.contains(text));
     }
 
     @Test
     void aReportKeepsItsTypeAndTheCityIsTold() throws Exception {
         long id = report();
-        assertEquals("Travaux routiers", find(call(200, get("/api/stpm/problemes?size=100"), null).get("data"), id).get("type").asText());
+        assertEquals("Travaux routiers", find(call(200, get("/api/stpm/problemes?size=100"), null).get("data"), id).get("type").asString());
         assertTrue(told("/api/stpm", "10 Rue Test, Villeray"));
     }
 
@@ -107,7 +106,7 @@ class WorkflowTest {
                 Map.entry("residentId", ""), Map.entry("lieu", "x".repeat(300)))) {
             Map<String, Object> body = reportBody();
             body.put(change.getKey(), change.getValue());
-            assertFalse(call(400, post("/api/residents/problemes"), body).get("message").asText().isBlank());
+            assertFalse(call(400, post("/api/residents/problemes"), body).get("message").asString().isBlank());
         }
         Map<String, Object> stranger = reportBody();
         stranger.put("residentId", "inconnu@test.com");
@@ -125,7 +124,7 @@ class WorkflowTest {
         assertTrue(told("/api/stpm", "Construction ABC"));
 
         JsonNode mine = find(call(200, get("/api/prestataires/ABC123/candidatures"), null).get("candidatures"), id);
-        assertEquals("Soumise", mine.get("statut").asText());
+        assertEquals("Soumise", mine.get("statut").asString());
         call(403, put("/api/prestataires/XYZ789/candidatures/" + id + "/annuler"), null);
         call(200, put("/api/prestataires/ABC123/candidatures/" + id + "/annuler"), null);
         assertFalse(find(openProblems("ABC123"), problem).get("dejaPostule").asBoolean());
@@ -159,7 +158,7 @@ class WorkflowTest {
         decide(409, winner, true);
         decide(409, loser, true);
 
-        assertEquals("Rejetée", find(call(200, get("/api/prestataires/XYZ789/candidatures"), null).get("candidatures"), loser).get("statut").asText());
+        assertEquals("Rejetée", find(call(200, get("/api/prestataires/XYZ789/candidatures"), null).get("candidatures"), loser).get("statut").asString());
         assertNull(find(openProblems("XYZ789"), problem));
         call(409, post("/api/prestataires/candidatures"), application("MTL456", problem));
         assertTrue(told("/api/prestataires/ABC123", "acceptée"));
@@ -189,15 +188,15 @@ class WorkflowTest {
         call(200, put(url), Map.of("statut", "TERMINE"));
         assertEquals("Terminé", projectStatus(project));
         assertTrue(told(RESIDENT, "terminés"));
-        assertEquals("TERMINE", find(call(200, get(RESIDENT + "/problemes"), null).get("data"), problem).get("etape").asText());
+        assertEquals("TERMINE", find(call(200, get(RESIDENT + "/problemes"), null).get("data"), problem).get("etape").asString());
         assertNull(find(call(200, get("/api/stpm/problemes?size=100"), null).get("data"), problem));
         JsonNode works = call(200, get("/api/residents/travaux?size=100"), null).get("data");
         assertEquals("Terminé", StreamSupport.stream(works.spliterator(), false)
-            .filter(w -> w.get("id").asText().equals("MAVILLE-" + project)).findFirst().orElseThrow().get("statut").asText());
+            .filter(w -> w.get("id").asString().equals("MAVILLE-" + project)).findFirst().orElseThrow().get("statut").asString());
     }
 
     private String projectStatus(long id) throws Exception {
-        return find(call(200, get("/api/prestataires/ABC123/projets"), null).get("projets"), id).get("statut").asText();
+        return find(call(200, get("/api/prestataires/ABC123/projets"), null).get("projets"), id).get("statut").asString();
     }
 
     @Test
@@ -206,14 +205,14 @@ class WorkflowTest {
         call(400, put("/api/stpm/problemes/" + id + "/priorite"), Map.of("priorite", "URGENT"));
         call(400, put("/api/stpm/problemes/" + id + "/priorite"), Map.of());
         call(200, put("/api/stpm/problemes/" + id + "/priorite"), Map.of("priorite", "ELEVEE"));
-        assertEquals("Élevée", find(call(200, get("/api/stpm/problemes?size=100"), null).get("data"), id).get("priorite").asText());
+        assertEquals("Élevée", find(call(200, get("/api/stpm/problemes?size=100"), null).get("data"), id).get("priorite").asString());
     }
 
     @Test
     void worksCanBeSearchedWithoutAccentsAndPagesAddUp() throws Exception {
         JsonNode found = call(200, get("/api/residents/travaux").param("recherche", "egouts"), null);
         assertEquals(1, found.get("totalItems").asInt());
-        assertEquals("Casgrain entre Burelle et Beaubien", found.get("data").get(0).get("lieu").asText());
+        assertEquals("Casgrain entre Burelle et Beaubien", found.get("data").get(0).get("lieu").asString());
         report();
         JsonNode filtered = call(200, get("/api/prestataires/problemes?quartier=villeray&size=1"), null);
         assertEquals(1, filtered.get("data").size());
@@ -224,14 +223,14 @@ class WorkflowTest {
     void aMissingCityFeedIsSaidOutLoud() throws Exception {
         when(montreal.getTravauxEnCours(anyInt())).thenThrow(new ca.udem.maville.api.exception.ExternalApiException("hors service"));
         JsonNode works = call(200, get("/api/residents/travaux"), null);
-        assertFalse(works.get("avertissement").asText().isBlank());
+        assertFalse(works.get("avertissement").asString().isBlank());
         assertTrue(works.get("data").size() > 0);
     }
 
     @Test
     void datesCarryTheirTimeZone() throws Exception {
         long id = report();
-        Instant sent = Instant.parse(find(call(200, get(RESIDENT + "/problemes"), null).get("data"), id).get("date").asText());
+        Instant sent = Instant.parse(find(call(200, get(RESIDENT + "/problemes"), null).get("data"), id).get("date").asString());
         assertTrue(Math.abs(sent.toEpochMilli() - System.currentTimeMillis()) < 60_000);
     }
 
@@ -245,8 +244,8 @@ class WorkflowTest {
 
     @Test
     void signInIgnoresCaseAndSpacesAroundTheIdentifier() throws Exception {
-        assertEquals("PRESTATAIRE", call(200, post("/api/auth/login"), Map.of("identifier", " abc123 ", "password", "password123")).get("type").asText());
-        assertEquals("RESIDENT", call(200, post("/api/auth/login"), Map.of("identifier", "Marie@Test.com", "password", "password123")).get("type").asText());
+        assertEquals("PRESTATAIRE", call(200, post("/api/auth/login"), Map.of("identifier", " abc123 ", "password", "password123")).get("type").asString());
+        assertEquals("RESIDENT", call(200, post("/api/auth/login"), Map.of("identifier", "Marie@Test.com", "password", "password123")).get("type").asString());
         call(401, post("/api/auth/login"), Map.of("identifier", "ABC123", "password", "faux"));
     }
 }

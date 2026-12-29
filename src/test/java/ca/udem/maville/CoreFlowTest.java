@@ -1,10 +1,10 @@
 package ca.udem.maville;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,8 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "spring.datasource.url=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1",
     "spring.datasource.username=sa",
     "spring.datasource.password=",
-    "spring.datasource.driver-class-name=org.h2.Driver",
-    "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect"
+    "spring.datasource.driver-class-name=org.h2.Driver"
 })
 @AutoConfigureMockMvc
 class CoreFlowTest {
@@ -42,7 +41,7 @@ class CoreFlowTest {
     void staffDemoAccountCanSignIn() throws Exception {
         JsonNode login = body(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
             .content(write(Map.of("identifier", "stpm1", "password", "password123"))));
-        assertEquals("STPM", login.get("type").asText());
+        assertEquals("STPM", login.get("type").asString());
     }
 
     @Test
@@ -73,8 +72,8 @@ class CoreFlowTest {
             .get("problemeId").asLong();
         for (JsonNode report : body(get("/api/residents/marie@test.com/problemes")).get("data")) {
             if (report.get("id").asLong() == problemId) {
-                assertEquals(description, report.get("description").asText());
-                assertEquals("12 Rue de l'Église", report.get("lieu").asText());
+                assertEquals(description, report.get("description").asString());
+                assertEquals("12 Rue de l'Église", report.get("lieu").asString());
                 return;
             }
         }
@@ -84,7 +83,7 @@ class CoreFlowTest {
     private String stage(long problemId) throws Exception {
         for (JsonNode report : body(get("/api/residents/marie@test.com/problemes")).get("data")) {
             if (report.get("id").asLong() == problemId) {
-                return report.get("etape").asText();
+                return report.get("etape").asString();
             }
         }
         return null;

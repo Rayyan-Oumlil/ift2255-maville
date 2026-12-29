@@ -1,7 +1,7 @@
 # MaVille - Public Works Management Platform
 
 ![Java](https://img.shields.io/badge/Java-21-orange)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.0-brightgreen)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-brightgreen)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-blue)
 
@@ -37,7 +37,7 @@ Modern full-stack application for coordinating public works in Montreal.
 ## Tech Stack
 
 ### Backend
-- **Java 21** with Spring Boot 3.2.0
+- **Java 21** with Spring Boot 4.2.1
 - **PostgreSQL 15** with Spring Data JPA
 - **Swagger/OpenAPI** for API documentation
 - **Docker** for containerization
