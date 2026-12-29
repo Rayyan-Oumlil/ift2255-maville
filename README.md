@@ -27,10 +27,15 @@ Modern full-stack application for coordinating public works in Montreal.
 
 - Three roles (resident, contractor, city staff), each with its own pages and one-click demo entry
 - Residents report a problem and follow it step by step: reported, application received, approved, done
+- A report can carry a point on the map and up to 3 photos (visible to everyone, deleted after 7 days); its page shows the dates, contractor, cost and history
+- When works are done, the resident rates the repair or reopens the report
+- Residents can follow a neighbourhood or a type of work and get a notification when works are planned there
 - Contractors apply with a plan, dates and a cost, can withdraw, then start, pause and finish their projects
 - City staff set priorities and accept or refuse applications; accepting one closes the competing ones
 - Notifications for every role at each step, refreshed every 15 seconds
-- Searchable list of roadworks: MaVille projects plus the city's permits from Montréal Open Data
+- Search and filters by type, priority and status for contractors and city staff
+- City dashboard: open and finished reports, average repair time, late projects, ratings, by neighbourhood and type
+- Searchable map and list of roadworks: MaVille projects plus the city's permits from Montréal Open Data
 
 ---
 
@@ -125,6 +130,8 @@ Frontend available at `http://localhost:3000`
 - `PUT /api/stpm/candidatures/{id}/valider` - Validate/reject application
 - `PUT /api/stpm/problemes/{id}/priorite` - Update priority
 
+Report pages, photos, follows, ratings and statistics are listed in Swagger.
+
 **Notifications** (under `/api/residents/{email}`, `/api/prestataires/{neq}` or `/api/stpm`):
 - `GET /notifications`, `PUT /notifications/marquer-lu` (all), `PUT /notifications/{id}/marquer-lu`, `DELETE /notifications/{id}`
 
@@ -146,6 +153,8 @@ cd frontend
 npx playwright install chromium
 npm run test:e2e
 ```
+
+GitHub Actions runs both on every push to `main`, the browser tests against an in-memory database.
 
 ---
 
