@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,8 +26,12 @@ public class AuthController {
     
     private final DatabaseStorageService dbStorage;
     
-    public AuthController(DatabaseStorageService dbStorage) {
+    private final String staffPassword;
+
+    public AuthController(DatabaseStorageService dbStorage,
+                          @Value("${maville.staff.demo-password:password123}") String staffPassword) {
         this.dbStorage = dbStorage;
+        this.staffPassword = staffPassword;
     }
     
     @PostMapping("/login")
@@ -43,6 +48,15 @@ public class AuthController {
             ));
         }
         
+        // Compte de démonstration du personnel STPM
+        if (identifier.equals("stpm1") && password.equals(staffPassword)) {
+            return ResponseEntity.ok(Map.of(
+                "success", true,
+                "type", "STPM",
+                "user", Map.of("id", 0, "nom", "Agent STPM")
+            ));
+        }
+
         // Vérifier si c'est un email (résident) ou NEQ (prestataire)
         if (identifier.contains("@")) {
             // Résident

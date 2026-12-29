@@ -53,6 +53,10 @@ public class StpmController {
             cJson.put("prestataire", c.getPrestataire().getNomEntreprise());
             cJson.put("statut", c.getStatut().getDescription());
             cJson.put("description", c.getDescriptionProjet());
+            cJson.put("cout", c.getCoutEstime());
+            cJson.put("dateDebut", c.getDateDebutPrevue() != null ? c.getDateDebutPrevue().toString() : null);
+            cJson.put("dateFin", c.getDateFinPrevue() != null ? c.getDateFinPrevue().toString() : null);
+            cJson.put("lieux", c.getProblemes().stream().map(ProblemeEntity::getLieu).toList());
             candidaturesJson.add(cJson);
         }
         

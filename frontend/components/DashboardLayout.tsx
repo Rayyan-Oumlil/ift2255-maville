@@ -4,8 +4,6 @@ import { usePathname } from "next/navigation"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { MobileHeader } from "@/components/dashboard/mobile-header"
 import { DashboardSidebar } from "@/components/dashboard/sidebar"
-import Widget from "@/components/dashboard/widget"
-import Notifications from "@/components/dashboard/notifications"
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -27,13 +25,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         <div className="hidden lg:block col-span-2 top-0 relative">
           <DashboardSidebar />
         </div>
-        <div className="col-span-1 lg:col-span-7 w-full">{children}</div>
-        <div className="col-span-3 hidden lg:block">
-          <div className="space-y-gap py-sides min-h-screen max-h-screen sticky top-0 overflow-clip">
-            <Widget />
-            <Notifications />
-          </div>
-        </div>
+        <div className="col-span-1 lg:col-span-10 w-full">{children}</div>
       </div>
     </SidebarProvider>
   )

@@ -8,7 +8,6 @@ export default function NotFound() {
     <DashboardPageLayout
       header={{
         title: "Page introuvable",
-        description: "Page en construction",
         icon: CuteRobotIcon,
       }}
     >
@@ -30,7 +29,7 @@ export default function NotFound() {
             Page introuvable
           </h1>
           <p className="text-sm max-w-sm text-center text-muted-foreground text-balance">
-            Cette page n'existe pas encore ou est en cours de développement.
+            Vérifiez l'adresse ou revenez à l'accueil.
           </p>
         </div>
       </div>

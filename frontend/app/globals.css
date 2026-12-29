@@ -132,7 +132,7 @@
   --accent-foreground: oklch(0.12 0 0);
   --border: oklch(0.25 0 0);
   --pop: oklch(0.7 0.2 142.5);
-  --input: oklch(0.1 0 0);
+  --input: oklch(0.35 0 0);
   --ring: oklch(0.54 0.2 262.3);
 
   --success: oklch(0.7775 0.2447 144.9);
@@ -168,18 +168,6 @@
 .recharts-cartesian-grid-vertical :first-child,
 .recharts-cartesian-grid-vertical :last-child {
   opacity: 0;
-}
-
-@media (min-width: 1028px) {
-  html {
-    font-size: 0.7em;
-  }
-}
-
-@media (min-width: 1240px) and (max-width: 1920px) {
-  html {
-    font-size: 0.75em;
-  }
 }
 
 @media (min-width: 1920px) {

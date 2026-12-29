@@ -27,10 +27,10 @@ export default function PrestatairesProjetsPage() {
   const projets = data?.projets || []
 
   return (
-    <ProtectedRoute>
+    <ProtectedRoute role="PRESTATAIRE">
       <DashboardPageLayout
         header={{
-          title: "MES PROJETS",
+          title: "Mes projets",
           description: "Liste de vos projets en cours et terminés",
           icon: ProcessorIcon,
         }}
@@ -55,12 +55,9 @@ export default function PrestatairesProjetsPage() {
                     <div key={projet.id} className="p-3 border rounded">
                       <div className="flex justify-between items-start">
                         <div className="flex-1">
-                          <h3 className="font-medium">Projet #{projet.id}</h3>
+                          <h3 className="font-medium break-words">{projet.localisation || `Projet #${projet.id}`}</h3>
                           <p className="text-sm text-muted-foreground mt-1">
                             {projet.description || "Aucune description"}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Localisation: {projet.localisation || "Non spécifiée"}
                           </p>
                           <div className="flex gap-2 mt-2">
                             <Badge variant={projet.statut === "En cours" ? "default" : "secondary"}>

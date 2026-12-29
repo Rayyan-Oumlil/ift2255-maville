@@ -159,6 +159,9 @@ public class PrestataireController {
             pJson.put("description", p.getDescriptionProjet());
             pJson.put("statut", p.getStatut().getDescription());
             pJson.put("localisation", p.getLocalisation());
+            pJson.put("cout", p.getCout());
+            pJson.put("dateDebut", p.getDateDebutPrevue() != null ? p.getDateDebutPrevue().toString() : null);
+            pJson.put("dateFin", p.getDateFinPrevue() != null ? p.getDateFinPrevue().toString() : null);
             projetsJson.add(pJson);
         }
         

@@ -25,11 +25,10 @@ const isV0 = process.env["VERCEL_URL"]?.includes("vusercontent.net") ?? false;
 export const metadata: Metadata = {
   title: {
     template: "%s – MaVille",
-    default: "MaVille Dashboard",
+    default: "MaVille",
   },
   description:
-    "MaVille - Public Works Management System for Montreal",
-    generator: 'v0.app'
+    "Signalez un problème routier et suivez sa réparation. Projet étudiant, non affilié à la Ville de Montréal."
 };
 
 export default function RootLayout({
@@ -38,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="fr" className="dark">
       <head>
         <link
           rel="preload"

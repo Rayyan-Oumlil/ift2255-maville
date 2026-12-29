@@ -14,12 +14,10 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { FileUpload, type UploadedFile } from "@/components/ui/file-upload"
 
 export default function SignalerProblemePage() {
   const [lieu, setLieu] = useState("")
   const [description, setDescription] = useState("")
-  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([])
   const [success, setSuccess] = useState(false)
   const { user } = useAuth()
   const router = useRouter()
@@ -33,10 +31,9 @@ export default function SignalerProblemePage() {
           setSuccess(true)
           setLieu("")
           setDescription("")
-          setUploadedFiles([])
-          // Rediriger vers la page des travaux après 2 secondes
+          // Rediriger vers les signalements après 2 secondes
           setTimeout(() => {
-            router.push("/residents")
+            router.push("/residents/signalements")
           }, 2000)
         }
       },
@@ -67,10 +64,10 @@ export default function SignalerProblemePage() {
   const error = mutation.error instanceof Error ? mutation.error.message : ""
 
   return (
-    <ProtectedRoute>
+    <ProtectedRoute role="RESIDENT">
       <DashboardPageLayout
         header={{
-          title: "SIGNALER UN PROBLÈME",
+          title: "Signaler un problème",
           description: "Signalez un problème routier ou urbain",
           icon: PlusIcon,
         }}
@@ -87,7 +84,7 @@ export default function SignalerProblemePage() {
               {success ? (
                 <div className="p-4 text-sm text-green-500 bg-green-500/10 border border-green-500/20 rounded">
                   <p className="font-semibold">Problème signalé avec succès !</p>
-                  <p className="mt-1">Redirection vers la page des travaux...</p>
+                  <p className="mt-1">Redirection vers vos signalements...</p>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
@@ -125,21 +122,6 @@ export default function SignalerProblemePage() {
                     </p>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label>Photos du problème (optionnel)</Label>
-                    <FileUpload
-                      files={uploadedFiles}
-                      onFilesChange={setUploadedFiles}
-                      accept="image/*"
-                      maxFiles={5}
-                      maxSizeMB={5}
-                      disabled={loading}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Ajoutez des photos pour mieux documenter le problème
-                    </p>
-                  </div>
-
                   {error && (
                     <div className="p-3 text-sm text-red-500 bg-red-500/10 border border-red-500/20 rounded">
                       {error}
@@ -157,7 +139,7 @@ export default function SignalerProblemePage() {
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => router.push("/residents")}
+                      onClick={() => router.push("/residents/signalements")}
                       disabled={loading}
                     >
                       Annuler

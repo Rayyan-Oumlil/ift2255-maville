@@ -9,7 +9,7 @@ import java.util.List;
  */
 public class CandidatureRequest {
     @NotBlank(message = "Le NEQ est requis")
-    @Pattern(regexp = "^\\d{10}$", message = "Le NEQ doit contenir exactement 10 chiffres")
+    @Pattern(regexp = "^[A-Z0-9]{6,10}$", message = "Le NEQ doit contenir de 6 à 10 caractères (lettres majuscules ou chiffres)")
     private String prestataireId;
     
     @NotBlank(message = "La description du projet est requise")

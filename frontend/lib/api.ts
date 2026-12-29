@@ -39,6 +39,9 @@ export interface Probleme {
 
 export interface Travail {
   id: string;
+  organisation?: string | null;
+  categorie_soumissionnaire?: string;
+  arrondissement?: string;
   source: string;
   titre: string;
   description?: string;
@@ -53,6 +56,7 @@ export interface Travail {
 
 export interface Candidature {
   id: number;
+  lieux?: string[];
   prestataire: string;
   statut: string;
   description: string;
@@ -393,4 +397,24 @@ export async function clearAllPrestataireNotifications(neq: string) {
 // Montreal
 export async function getMontrealTravaux() {
   return fetchAPI<{ travaux: Travail[]; total: number }>('/montreal/travaux');
+}
+
+export interface Signalement {
+  id: number;
+  lieu: string;
+  description: string;
+  date: string;
+  etape: 'SIGNALE' | 'CANDIDATURE' | 'APPROUVE' | 'TERMINE';
+}
+
+export async function getResidentProblemes(email: string) {
+  return fetchAPI<{ data: Signalement[] }>(`/residents/${encodeURIComponent(email)}/problemes`);
+}
+
+export async function markNotificationRead(base: string, id: string) {
+  return fetchAPI<{ success: boolean }>(`${base}/notifications/${id}/marquer-lu`, { method: 'PUT' });
+}
+
+export async function deleteNotification(base: string, id: string) {
+  return fetchAPI<{ success: boolean }>(`${base}/notifications/${id}`, { method: 'DELETE' });
 }

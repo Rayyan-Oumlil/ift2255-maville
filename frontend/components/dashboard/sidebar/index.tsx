@@ -62,76 +62,28 @@ function getUserAvatar(user: { email?: string; neq?: string; nom?: string }): st
 
 // Fonction pour obtenir les items du menu selon le type d'utilisateur
 function getMenuItems(userType: UserType) {
-  const baseItems = [
-    {
-      title: "Vue d'ensemble",
-      url: "/",
-      icon: BracketsIcon,
-      isActive: false,
-    },
-    {
-      title: "Notifications",
-      url: "/notifications",
-      icon: EmailIcon,
-      isActive: false,
-    },
-  ];
+  const notifications = { title: "Notifications", url: "/notifications", icon: EmailIcon };
+  const items = {
+    RESIDENT: [
+      { title: "Mes signalements", url: "/residents/signalements", icon: AtomIcon },
+      { title: "Signaler", url: "/residents/signaler", icon: PlusIcon },
+      { title: "Travaux", url: "/residents", icon: BracketsIcon },
+    ],
+    PRESTATAIRE: [
+      { title: "À réparer", url: "/prestataires", icon: ProcessorIcon },
+      { title: "Mes projets", url: "/prestataires/projets", icon: BracketsIcon },
+    ],
+    STPM: [
+      { title: "Candidatures", url: "/stpm/candidatures", icon: CuteRobotIcon },
+      { title: "Problèmes", url: "/stpm", icon: BracketsIcon },
+    ],
+  };
 
-  switch (userType) {
-    case "RESIDENT":
-      return [
-        ...baseItems,
-        {
-          title: "Mes travaux",
-          url: "/residents",
-          icon: AtomIcon,
-          isActive: false,
-        },
-        {
-          title: "Signaler un problème",
-          url: "/residents/signaler",
-          icon: PlusIcon,
-          isActive: false,
-        },
-      ];
-
-    case "PRESTATAIRE":
-      return [
-        ...baseItems,
-        {
-          title: "Problèmes disponibles",
-          url: "/prestataires",
-          icon: ProcessorIcon,
-          isActive: false,
-        },
-        {
-          title: "Mes projets",
-          url: "/prestataires/projets",
-          icon: ProcessorIcon,
-          isActive: false,
-        },
-      ];
-
-    case "STPM":
-      return [
-        ...baseItems,
-        {
-          title: "Problèmes",
-          url: "/stpm",
-          icon: CuteRobotIcon,
-          isActive: false,
-        },
-        {
-          title: "Candidatures",
-          url: "/stpm/candidatures",
-          icon: CuteRobotIcon,
-          isActive: false,
-        },
-      ];
-
-    default:
-      return baseItems;
-  }
+  return [...(userType ? items[userType] : []), notifications].map((item) => ({
+    ...item,
+    isActive: false,
+    locked: false,
+  }));
 }
 
 // This is sample data for the sidebar
@@ -194,17 +146,8 @@ export function DashboardSidebar({
   const router = useRouter();
 
   // Obtenir les items du menu selon le type d'utilisateur
-  const menuItems = getMenuItems(userType).map(item => {
-    // Pour la page d'accueil, on vérifie l'égalité exacte
-    if (item.url === "/") {
-      return { ...item, isActive: pathname === "/" };
-    }
-    // Pour les autres pages, on vérifie l'égalité exacte ou si le pathname commence par l'URL suivie d'un "/"
-    return {
-      ...item,
-      isActive: pathname === item.url || pathname.startsWith(item.url + "/")
-    };
-  });
+  // Les URL du menu sont imbriquées (/residents et /residents/signaler) : égalité exacte
+  const menuItems = getMenuItems(userType).map((item) => ({ ...item, isActive: pathname === item.url }));
   const sidebarData = {
     ...data,
     navMain: [
@@ -308,7 +251,7 @@ export function DashboardSidebar({
                           {user?.nom || data.user.name}
                         </span>
                         <span className="truncate text-xs uppercase opacity-50 group-hover/item:opacity-100">
-                          {user?.email || user?.neq || data.user.email}
+                          {user?.email || user?.neq || "Ville de Montréal (démo)"}
                         </span>
                       </div>
                       <DotsVerticalIcon className="ml-auto size-4" />
@@ -321,10 +264,6 @@ export function DashboardSidebar({
                     sideOffset={4}
                   >
                     <div className="flex flex-col">
-                      <button className="flex items-center px-4 py-2 text-sm hover:bg-accent">
-                        <MonkeyIcon className="mr-2 h-4 w-4" />
-                        Compte
-                      </button>
                       <button 
                         onClick={() => {
                           logout();

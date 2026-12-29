@@ -111,6 +111,22 @@ public class ResidentController {
         return ResponseEntity.ok(response);
     }
     
+    @GetMapping("/{email}/problemes")
+    @Transactional
+    @Operation(summary = "A resident's own reports, newest first, with how far each one has got")
+    public ResponseEntity<?> consulterSignalements(@PathVariable String email) {
+        List<Map<String, Object>> data = dbStorage.findProblemesByResident(email).stream()
+            .sorted(Comparator.comparing(ProblemeEntity::getDateSignalement).reversed())
+            .map(p -> Map.<String, Object>of(
+                "id", p.getId(),
+                "lieu", p.getLieu(),
+                "description", Objects.toString(p.getDescription(), ""),
+                "date", p.getDateSignalement().toString(),
+                "etape", EtapeSignalement.de(p).name()))
+            .toList();
+        return ResponseEntity.ok(Map.of("data", data));
+    }
+
     @GetMapping("/travaux")
     @Operation(summary = "View public works", 
                description = "Returns paginated list of ongoing public works (MaVille + Montreal API) with optional filters")

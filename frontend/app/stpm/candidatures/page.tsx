@@ -47,10 +47,10 @@ export default function StpmCandidaturesPage() {
   }
 
   return (
-    <ProtectedRoute>
+    <ProtectedRoute role="STPM">
       <DashboardPageLayout
         header={{
-          title: "CANDIDATURES",
+          title: "Candidatures",
           description: "Gestion des candidatures des prestataires",
           icon: CuteRobotIcon,
         }}
@@ -58,7 +58,7 @@ export default function StpmCandidaturesPage() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Candidatures en attente</CardTitle>
+              <CardTitle>Toutes les candidatures</CardTitle>
             </CardHeader>
             <CardContent>
               {loading ? (
@@ -69,9 +69,9 @@ export default function StpmCandidaturesPage() {
                 <div className="space-y-2">
                   {candidatures.map((candidature) => (
                     <div key={candidature.id} className="p-3 border rounded">
-                      <div className="flex justify-between items-start">
+                      <div className="flex flex-col sm:flex-row justify-between items-start gap-3">
                         <div className="flex-1">
-                          <h3 className="font-medium">Candidature #{candidature.id}</h3>
+                          <h3 className="font-medium break-words">{candidature.lieux?.join(", ") || `Candidature #${candidature.id}`}</h3>
                           <p className="text-sm text-muted-foreground mt-1">
                             Prestataire: {candidature.prestataire || "Non spécifié"}
                           </p>
@@ -100,7 +100,7 @@ export default function StpmCandidaturesPage() {
                           )}
                         </div>
                         {candidature.statut === "Soumise" && (
-                          <div className="flex gap-2 ml-4">
+                          <div className="flex gap-2 sm:ml-4">
                             <Button
                               size="sm"
                               variant="default"

@@ -2,92 +2,60 @@
 
 import { ProtectedRoute } from "@/components/ProtectedRoute"
 import DashboardPageLayout from "@/components/dashboard/layout"
+import AtomIcon from "@/components/icons/atom"
+import { Badge } from "@/components/ui/badge"
 import { useApiQuery } from "@/hooks/use-api-query"
 import * as api from "@/lib/api"
-import AtomIcon from "@/components/icons/atom"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { useAuth } from "@/contexts/AuthContext"
+import { formatDate } from "@/lib/roles"
 
-export default function ResidentsPage() {
-  const { user } = useAuth()
-  const { data, isLoading: loading } = useApiQuery(
-    ["travaux", "residents"],
-    () => api.getResidentsTravaux({ page: 0, size: 20 }),
-    {
-      staleTime: 30 * 1000,
-    }
+function describe(work: api.Travail) {
+  if (work.source !== "Montreal") {
+    return { title: work.description || work.titre, place: work.lieu }
+  }
+  return {
+    title: work.organisation || work.categorie_soumissionnaire || "Travaux autorisés",
+    place: work.arrondissement || "Arrondissement non précisé",
+  }
+}
+
+export default function TravauxPage() {
+  const { data, isLoading, error } = useApiQuery(["travaux", "ville"], () =>
+    api.getResidentsTravaux({ page: 0, size: 60 }),
   )
-
-  const travaux = data?.data || []
-
-  // Filtrer les travaux pour ne garder que ceux qui ont une description valide
-  const travauxValides = travaux.filter(
-    (travail) => 
-      travail.titre && 
-      travail.titre !== travail.id && 
-      travail.description && 
-      travail.description !== "Aucune description" &&
-      !travail.id.match(/^[a-f0-9]{24}$/i) // Exclure les IDs MongoDB longs
-  )
+  const works = data?.data ?? []
 
   return (
-    <ProtectedRoute>
+    <ProtectedRoute role="RESIDENT">
       <DashboardPageLayout
-      header={{
-        title: "RÉSIDENTS",
-        description: "Travaux en cours pour les résidents",
-        icon: AtomIcon,
-      }}
-    >
-      <div className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Mes Travaux</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <p className="text-sm text-muted-foreground">Chargement...</p>
-            ) : travauxValides.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Aucun travail en cours pour le moment
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {travauxValides.map((travail) => (
-                  <div key={travail.id} className="p-3 sm:p-4 border rounded">
-                    <div className="flex flex-col sm:flex-row justify-between items-start gap-2">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-medium text-sm sm:text-base break-words">{travail.titre}</h3>
-                        {travail.description && (
-                          <p className="text-xs sm:text-sm text-muted-foreground mt-1 break-words">
-                            {travail.description}
-                          </p>
-                        )}
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          {travail.source && (
-                            <Badge variant="outline" className="text-xs">{travail.source}</Badge>
-                          )}
-                          {travail.quartier && (
-                            <Badge variant="secondary" className="text-xs">{travail.quartier}</Badge>
-                          )}
-                          {travail.statut && (
-                            <Badge variant={travail.statut === "En cours" ? "default" : "secondary"} className="text-xs">
-                              {travail.statut}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </DashboardPageLayout>
+        header={{ title: "Travaux dans la ville", description: "Projets MaVille et permis de la Ville (données ouvertes)", icon: AtomIcon }}
+      >
+        <div className="space-y-2">
+          {isLoading && <p className="text-sm text-muted-foreground">Chargement...</p>}
+          {error && <p className="text-sm text-destructive">{error.message}</p>}
+          {!isLoading && !error && works.length === 0 && (
+            <p className="text-sm text-muted-foreground">Aucun travail pour le moment.</p>
+          )}
+          {works.map((work) => {
+            const { title, place } = describe(work)
+            return (
+              <article key={work.id} className="rounded border bg-card p-4 transition-colors hover:border-pop">
+                <h2 className="font-medium break-words">{title}</h2>
+                <p className="mt-1 text-sm text-muted-foreground break-words">{place}</p>
+                {work.date_debut && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Du {formatDate(work.date_debut)}
+                    {work.date_fin ? ` au ${formatDate(work.date_fin)}` : ""}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Badge variant="outline">{work.source === "Montreal" ? "Ville de Montréal" : "MaVille"}</Badge>
+                  {work.statut && <Badge variant="secondary">{work.statut}</Badge>}
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </DashboardPageLayout>
     </ProtectedRoute>
   )
 }
-

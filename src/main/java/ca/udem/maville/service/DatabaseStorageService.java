@@ -156,6 +156,10 @@ public class DatabaseStorageService {
         return pageResult;
     }
     
+    public List<ProblemeEntity> findProblemesByResident(String email) {
+        return problemeRepository.findByDeclarantEmail(email);
+    }
+
     public Optional<ProblemeEntity> findProblemeById(@org.springframework.lang.NonNull Long id) {
         return problemeRepository.findById(id);
     }
@@ -519,7 +523,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob1 = createProbleme(
             "123 Rue Saint-Denis, Plateau-Mont-Royal",
             TypeTravaux.ENTRETIEN_URBAIN,
-            "Large pothole causing vehicle damage. Urgent repair needed.",
+            "Grand nid-de-poule qui abîme les véhicules. Réparation urgente.",
             resident1,
             Priorite.ELEVEE
         );
@@ -527,7 +531,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob2 = createProbleme(
             "456 Avenue du Parc, Villeray",
             TypeTravaux.TRAVAUX_ROUTIERS,
-            "Missing stop sign at busy intersection. Safety hazard.",
+            "Panneau d'arrêt manquant à une intersection achalandée. Danger.",
             resident2,
             Priorite.ELEVEE
         );
@@ -535,7 +539,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob3 = createProbleme(
             "789 Boulevard Saint-Laurent, Rosemont",
             TypeTravaux.TRAVAUX_GAZ_ELECTRICITE,
-            "Gas leak detected near residential building. Immediate attention required.",
+            "Odeur de gaz près d'un immeuble résidentiel. Intervention immédiate requise.",
             resident3,
             Priorite.ELEVEE
         );
@@ -544,7 +548,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob4 = createProbleme(
             "321 Rue Sherbrooke, Ville-Marie",
             TypeTravaux.TRAVAUX_SIGNALISATION_ECLAIRAGE,
-            "Street lights not working for 3 blocks. Poor visibility at night.",
+            "Lampadaires éteints sur trois coins de rue. Visibilité faible la nuit.",
             resident4,
             Priorite.MOYENNE
         );
@@ -552,7 +556,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob5 = createProbleme(
             "654 Avenue Mont-Royal, Le Plateau",
             TypeTravaux.ENTRETIEN_PAYSAGER,
-            "Overgrown trees blocking sidewalk and street signs.",
+            "Des arbres bloquent le trottoir et les panneaux.",
             resident5,
             Priorite.MOYENNE
         );
@@ -560,7 +564,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob6 = createProbleme(
             "987 Rue Ontario, Hochelaga",
             TypeTravaux.TRAVAUX_SOUTERRAINS,
-            "Sewer backup causing flooding in basement. Water damage ongoing.",
+            "Refoulement d'égout qui inonde un sous-sol.",
             resident1,
             Priorite.MOYENNE
         );
@@ -568,7 +572,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob7 = createProbleme(
             "234 Avenue Papineau, Centre-Sud",
             TypeTravaux.TRAVAUX_TRANSPORTS_COMMUN,
-            "Bus shelter damaged and glass shattered. Unsafe for commuters.",
+            "Abribus endommagé, vitre fracassée.",
             resident2,
             Priorite.MOYENNE
         );
@@ -577,7 +581,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob8 = createProbleme(
             "567 Rue Sainte-Catherine, Downtown",
             TypeTravaux.ENTRETIEN_URBAIN,
-            "Graffiti on public wall. Aesthetic improvement needed.",
+            "Graffiti sur un mur public.",
             resident3,
             Priorite.FAIBLE
         );
@@ -585,7 +589,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob9 = createProbleme(
             "890 Boulevard René-Lévesque, Griffintown",
             TypeTravaux.CONSTRUCTION_RENOVATION,
-            "Sidewalk uneven but passable. Minor repair recommended.",
+            "Trottoir inégal mais praticable. Petite réparation conseillée.",
             resident4,
             Priorite.FAIBLE
         );
@@ -593,7 +597,7 @@ public class DatabaseStorageService {
         ProblemeEntity prob10 = createProbleme(
             "111 Rue Beaubien, Rosemont",
             TypeTravaux.ENTRETIEN_RESEAUX_TELECOM,
-            "Loose telecom cables hanging low. Not urgent but should be secured.",
+            "Câbles de télécommunication qui pendent bas. À fixer.",
             resident5,
             Priorite.FAIBLE
         );
@@ -603,7 +607,7 @@ public class DatabaseStorageService {
         CandidatureEntity cand1 = new CandidatureEntity();
         cand1.setPrestataire(prestataire1);
         cand1.setProblemes(List.of(prob1));
-        cand1.setDescriptionProjet("Complete pothole repair with asphalt resurfacing. Includes traffic management.");
+        cand1.setDescriptionProjet("Réparation du nid-de-poule et resurfaçage, gestion de la circulation incluse.");
         cand1.setCoutEstime(3500.0);
         cand1.setDateDepot(LocalDateTime.now().minusDays(3));
         cand1.setDateDebutPrevue(LocalDate.now().plusDays(5));
@@ -615,7 +619,7 @@ public class DatabaseStorageService {
         CandidatureEntity cand2 = new CandidatureEntity();
         cand2.setPrestataire(prestataire2);
         cand2.setProblemes(List.of(prob2));
-        cand2.setDescriptionProjet("Install new stop sign with reinforced post. Includes signage and road marking.");
+        cand2.setDescriptionProjet("Pose d'un nouveau panneau d'arrêt sur poteau renforcé, marquage inclus.");
         cand2.setCoutEstime(1200.0);
         cand2.setDateDepot(LocalDateTime.now().minusDays(2));
         cand2.setDateDebutPrevue(LocalDate.now().plusDays(3));
@@ -627,7 +631,7 @@ public class DatabaseStorageService {
         CandidatureEntity cand3 = new CandidatureEntity();
         cand3.setPrestataire(prestataire3);
         cand3.setProblemes(List.of(prob3));
-        cand3.setDescriptionProjet("Emergency gas leak repair. 24/7 service with safety inspection.");
+        cand3.setDescriptionProjet("Réparation d'urgence de la fuite de gaz avec inspection de sécurité.");
         cand3.setCoutEstime(5000.0);
         cand3.setDateDepot(LocalDateTime.now().minusDays(2));
         cand3.setDateDebutPrevue(LocalDate.now().plusDays(1));
@@ -639,7 +643,7 @@ public class DatabaseStorageService {
         CandidatureEntity cand4 = new CandidatureEntity();
         cand4.setPrestataire(prestataire3);
         cand4.setProblemes(List.of(prob4));
-        cand4.setDescriptionProjet("Replace 15 LED street lights. Energy-efficient upgrade with 5-year warranty.");
+        cand4.setDescriptionProjet("Remplacement de 15 lampadaires à DEL, garantie de 5 ans.");
         cand4.setCoutEstime(8500.0);
         cand4.setDateDepot(LocalDateTime.now().minusDays(1));
         cand4.setDateDebutPrevue(LocalDate.now().plusDays(10));
@@ -653,7 +657,7 @@ public class DatabaseStorageService {
         projet1.setPrestataire(prestataire1);
         projet1.setCandidature(cand1);
         projet1.setProblemes(List.of(prob1));
-        projet1.setDescriptionProjet("Pothole repair on Rue Saint-Denis");
+        projet1.setDescriptionProjet("Réparation d'un nid-de-poule, rue Saint-Denis");
         projet1.setLocalisation("123 Rue Saint-Denis, Plateau-Mont-Royal");
         projet1.setTypeTravail(TypeTravaux.ENTRETIEN_URBAIN);
         projet1.setPriorite(Priorite.ELEVEE);
@@ -671,7 +675,7 @@ public class DatabaseStorageService {
         projet2.setPrestataire(prestataire3);
         projet2.setCandidature(cand3);
         projet2.setProblemes(List.of(prob3));
-        projet2.setDescriptionProjet("Emergency gas leak repair");
+        projet2.setDescriptionProjet("Réparation d'urgence d'une fuite de gaz");
         projet2.setLocalisation("789 Boulevard Saint-Laurent, Rosemont");
         projet2.setTypeTravail(TypeTravaux.TRAVAUX_GAZ_ELECTRICITE);
         projet2.setPriorite(Priorite.ELEVEE);
