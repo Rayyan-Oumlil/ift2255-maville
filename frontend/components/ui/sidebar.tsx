@@ -28,7 +28,7 @@ import LayoutLeftIcon from "../icons/layout";
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH =
-  "calc((100vw - var(--sides) * 2 - var(--gap) * 11) * 2 / 12 + var(--gap))";
+  "max(15rem, calc((100vw - var(--sides) * 2 - var(--gap) * 11) * 2 / 12 + var(--gap)))";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
