@@ -7,6 +7,16 @@
 
 Modern full-stack application for coordinating public works in Montreal.
 
+**Live demo: https://maville.rayyanoumlil.com** (one-click entry for each role). Student project at Université de Montréal, not a City of Montréal service. The interface is in French.
+
+![A report followed from a resident to a contractor, the city and back](docs/media/demo.gif)
+
+| First page | Contractor applies |
+|---|---|
+| ![First page with one-click demo entry](docs/media/login.png) | ![A contractor sends a plan, dates and a cost](docs/media/apply.png) |
+| **City staff approve** | **Resident follows progress** |
+| ![City staff accept or refuse applications](docs/media/staff.png) | ![The resident sees each report's current step](docs/media/progress.png) |
+
 ---
 
 ## Description
@@ -17,7 +27,8 @@ Modern full-stack application for coordinating public works in Montreal.
 
 - Multi-role authentication (Residents, Service Providers, STPM Agents)
 - Problem reporting and tracking
-- Real-time notifications via WebSocket
+- Each resident report tracked step by step: reported, application received, approved, done
+- Notifications per user
 - Project management and application validation
 - Integration with Montreal Open Data API
 
@@ -160,9 +171,8 @@ MaVille-ift2255/
 ## Deployment
 
 ### Production Stack
-- **Backend**: Google Cloud Run (auto-scaling)
-- **Database**: Supabase PostgreSQL (managed)
-- **Frontend**: Vercel (Next.js hosting)
+- **Backend and database**: Docker Compose on a VPS (Spring Boot, PostgreSQL 15, Caddy)
+- **Frontend**: Vercel (Next.js), deployed from `main`
 
 ### Environment Variables
 
@@ -184,4 +194,4 @@ Academic project developed for IFT2255 (Software Engineering) at Université de 
 
 ---
 
-**Last updated: January 2026**
+**Last updated: December 2026**
