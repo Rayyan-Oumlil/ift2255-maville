@@ -13,6 +13,7 @@ public class PaginatedResponse<T> {
     private int totalPages;
     private boolean hasNext;
     private boolean hasPrevious;
+    private String avertissement;
     
     public PaginatedResponse() {}
     
@@ -81,5 +82,13 @@ public class PaginatedResponse<T> {
     public void setHasPrevious(boolean hasPrevious) {
         this.hasPrevious = hasPrevious;
     }
-}
 
+    /** Dit au visiteur qu'une partie des données manque ; null si tout est là. */
+    public String getAvertissement() {
+        return avertissement;
+    }
+
+    public void setAvertissement(String avertissement) {
+        this.avertissement = avertissement;
+    }
+}

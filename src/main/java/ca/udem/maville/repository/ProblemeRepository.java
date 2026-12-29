@@ -19,19 +19,15 @@ import java.util.List;
  */
 @Repository
 public interface ProblemeRepository extends JpaRepository<ProblemeEntity, Long> {
-    List<ProblemeEntity> findByResoluFalse();
-    
     @EntityGraph(attributePaths = {"declarant"})
-    Page<ProblemeEntity> findByResoluFalse(Pageable pageable);
-    
+    Page<ProblemeEntity> findByResoluFalseOrderByIdDesc(Pageable pageable);
+
     @EntityGraph(attributePaths = {"declarant"})
-    @Query(value = "SELECT p FROM ProblemeEntity p WHERE p.resolu = false AND " +
-           "(:type IS NULL OR p.typeProbleme = :type)")
-    Page<ProblemeEntity> findNonResolusWithFilters(
-        @Param("type") TypeTravaux type,
-        Pageable pageable
-    );
-    
+    @Query("SELECT p FROM ProblemeEntity p WHERE p.resolu = false AND p.projets IS EMPTY "
+         + "AND (:type IS NULL OR p.typeProbleme = :type) "
+         + "AND LOWER(p.lieu) LIKE LOWER(CONCAT('%', :quartier, '%')) ORDER BY p.id DESC")
+    Page<ProblemeEntity> findSansProjet(@Param("quartier") String quartier, @Param("type") TypeTravaux type, Pageable pageable);
+
     @EntityGraph(attributePaths = {"declarant"})
     List<ProblemeEntity> findByPriorite(Priorite priorite);
     

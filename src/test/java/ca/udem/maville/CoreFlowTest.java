@@ -49,7 +49,7 @@ class CoreFlowTest {
     void reportMovesFromSubmittedToApproved() throws Exception {
         long problemId = body(post("/api/residents/problemes").contentType(MediaType.APPLICATION_JSON)
             .content(write(Map.of("residentId", "marie@test.com", "lieu", "10 Rue Test, Villeray",
-                "description", "Un trou dans la chaussée"))))
+                "description", "Un trou dans la chaussée", "type", "TRAVAUX_ROUTIERS"))))
             .get("problemeId").asLong();
         assertEquals("SIGNALE", stage(problemId));
 
@@ -69,7 +69,7 @@ class CoreFlowTest {
     void reportTextIsStoredAsTyped() throws Exception {
         String description = "Un trou devant l'école \"Jarry\"";
         long problemId = body(post("/api/residents/problemes").contentType(MediaType.APPLICATION_JSON)
-            .content(write(Map.of("residentId", "marie@test.com", "lieu", "12 Rue de l'Église", "description", description))))
+            .content(write(Map.of("residentId", "marie@test.com", "lieu", "12 Rue de l'Église", "description", description, "type", "ENTRETIEN_URBAIN"))))
             .get("problemeId").asLong();
         for (JsonNode report : body(get("/api/residents/marie@test.com/problemes")).get("data")) {
             if (report.get("id").asLong() == problemId) {

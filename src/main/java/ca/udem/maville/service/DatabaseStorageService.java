@@ -6,8 +6,6 @@ import ca.udem.maville.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -111,62 +109,27 @@ public class DatabaseStorageService {
     
     
     @Transactional
-    @CacheEvict(value = "problemes", allEntries = true)
     public ProblemeEntity createProbleme(String lieu, TypeTravaux typeProbleme, String description,
                                          ResidentEntity declarant, Priorite priorite) {
         ProblemeEntity probleme = new ProblemeEntity(lieu, typeProbleme, description, declarant, priorite);
         return problemeRepository.save(probleme);
     }
     
-    @Cacheable(value = "problemes", key = "'all'")
-    public List<ProblemeEntity> findAllProblemes() {
-        return problemeRepository.findAll();
+    public Page<ProblemeEntity> findNonResolus(int page, int size) {
+        return problemeRepository.findByResoluFalseOrderByIdDesc(PageRequest.of(page, size));
     }
-    
-    @Cacheable(value = "problemes", key = "'nonResolus'")
-    public List<ProblemeEntity> findNonResolus() {
-        return problemeRepository.findByResoluFalse();
+
+    /** Problèmes encore à confier : ni résolus, ni déjà dans un projet. */
+    public Page<ProblemeEntity> findSansProjet(String quartier, TypeTravaux type, int page, int size) {
+        return problemeRepository.findSansProjet(quartier, type, PageRequest.of(page, size));
     }
-    
-    // Cache avec clé composite incluant les filtres et pagination
-    // Note: Le filtre quartier est fait en mémoire car la colonne lieu peut être de type bytea
-    public Page<ProblemeEntity> findNonResolusWithFilters(String quartier, TypeTravaux type, 
-                                                          int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        Page<ProblemeEntity> pageResult = problemeRepository.findNonResolusWithFilters(type, pageable);
-        
-        // Si un filtre quartier est fourni, filtrer en mémoire
-        if (quartier != null && !quartier.trim().isEmpty()) {
-            String quartierLower = quartier.toLowerCase().trim();
-            List<ProblemeEntity> filtered = pageResult.getContent().stream()
-                .filter(p -> {
-                    String lieu = p.getLieu();
-                    return lieu != null && lieu.toLowerCase().contains(quartierLower);
-                })
-                .collect(java.util.stream.Collectors.toList());
-            
-            // Créer une nouvelle page avec les résultats filtrés
-            return new org.springframework.data.domain.PageImpl<>(
-                filtered, 
-                pageable, 
-                filtered.size()
-            );
-        }
-        
-        return pageResult;
-    }
-    
+
     public List<ProblemeEntity> findProblemesByResident(String email) {
         return problemeRepository.findByDeclarantEmail(email);
     }
 
     public Optional<ProblemeEntity> findProblemeById(@org.springframework.lang.NonNull Long id) {
         return problemeRepository.findById(id);
-    }
-    
-    @Transactional
-    public ProblemeEntity updateProbleme(@org.springframework.lang.NonNull ProblemeEntity probleme) {
-        return problemeRepository.save(probleme);
     }
     
     @Transactional
@@ -179,13 +142,13 @@ public class DatabaseStorageService {
         return candidatureRepository.save(candidature);
     }
     
-    public List<CandidatureEntity> findAllCandidatures() {
-        return candidatureRepository.findAll();
+    public List<CandidatureEntity> findCandidaturesByPrestataire(String neq) {
+        return candidatureRepository.findByPrestataireNeq(neq);
     }
     
     public Page<CandidatureEntity> findAllCandidatures(int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
-        return candidatureRepository.findAll(pageable);
+        return candidatureRepository.findEnAttenteDAbord(pageable);
     }
     
     public Optional<CandidatureEntity> findCandidatureById(@org.springframework.lang.NonNull Long id) {
@@ -199,19 +162,16 @@ public class DatabaseStorageService {
     
     
     @Transactional
-    @CacheEvict(value = {"projets", "candidatures"}, allEntries = true)
     public ProjetEntity createProjet(CandidatureEntity candidature, List<ProblemeEntity> problemes,
                                      PrestataireEntity prestataire) {
         ProjetEntity projet = new ProjetEntity(candidature, problemes, prestataire);
         return projetRepository.save(projet);
     }
     
-    @Cacheable(value = "projets", key = "'all'")
     public List<ProjetEntity> findAllProjets() {
         return projetRepository.findAll();
     }
     
-    @Cacheable(value = "projets", key = "#neq")
     public List<ProjetEntity> findProjetsByPrestataire(String neq) {
         return projetRepository.findByPrestataireNeq(neq);
     }
@@ -228,132 +188,17 @@ public class DatabaseStorageService {
     
     
     @Transactional
-    public NotificationEntity createNotification(String message, String typeChangement,
-                                                 String residentEmail, Long projetId, 
-                                                 String typeDestinataire) {
-        NotificationEntity notification = new NotificationEntity(message, typeChangement, 
-                                                               residentEmail, projetId, typeDestinataire);
-        return notificationRepository.save(notification);
-    }
-    
-    @Transactional
-    public NotificationEntity creerNotificationStmp(String message, String typeChangement,
-                                                     int projetOuProblemeId, String quartier) {
+    public void notifier(String role, String destinataire, String message, String type, Long sujetId) {
         NotificationEntity notification = new NotificationEntity();
+        notification.setTypeDestinataire(role);
+        notification.setDestinataire(destinataire);
         notification.setMessage(message);
-        notification.setTypeChangement(typeChangement);
-        notification.setTypeDestinataire("STPM");
-        notification.setDestinataire("STPM");
-        notification.setProjetId((long) projetOuProblemeId);
-        notification.setDateCreation(java.time.LocalDateTime.now());
-        notification.setLu(false);
-        return notificationRepository.save(notification);
+        notification.setTypeChangement(type);
+        notification.setProjetId(sujetId);
+        notification.setDateCreation(LocalDateTime.now());
+        notificationRepository.save(notification);
     }
-    
-    @Transactional
-    public NotificationEntity creerNotificationResident(String residentEmail, String message,
-                                                        String typeChangement, int projetId, String quartier) {
-        NotificationEntity notification = new NotificationEntity();
-        notification.setMessage(message);
-        notification.setTypeChangement(typeChangement);
-        notification.setResidentEmail(residentEmail);
-        notification.setTypeDestinataire("RESIDENT");
-        notification.setDestinataire(residentEmail);
-        notification.setProjetId((long) projetId);
-        notification.setDateCreation(java.time.LocalDateTime.now());
-        notification.setLu(false);
-        return notificationRepository.save(notification);
-    }
-    
-    @Transactional
-    public NotificationEntity creerNotificationPrestataire(String prestataireNeq, String message,
-                                                            String typeChangement, int problemeId,
-                                                            String quartier, String priorite) {
-        NotificationEntity notification = new NotificationEntity();
-        notification.setMessage(message);
-        notification.setTypeChangement(typeChangement);
-        notification.setTypeDestinataire("PRESTATAIRE");
-        notification.setDestinataire(prestataireNeq);
-        notification.setProjetId((long) problemeId);
-        notification.setDateCreation(java.time.LocalDateTime.now());
-        notification.setLu(false);
-        return notificationRepository.save(notification);
-    }
-    
-    public List<NotificationEntity> findNotificationsByResident(String email) {
-        return notificationRepository.findByResidentEmail(email);
-    }
-    
-    public List<NotificationEntity> findStpmNotifications() {
-        return notificationRepository.findStpmNotifications();
-    }
-    
-    public List<NotificationEntity> findPrestataireNotifications(String neq) {
-        return notificationRepository.findPrestataireNotifications(neq);
-    }
-    
-    @Transactional
-    public void markNotificationsAsRead(List<Long> notificationIds) {
-        notificationIds.forEach(id -> {
-            if (id != null) {
-            notificationRepository.findById(id).ifPresent(notif -> {
-                notif.setLu(true);
-                notificationRepository.save(notif);
-            });
-            }
-        });
-    }
-    
-    @Transactional
-    public boolean markNotificationAsRead(Long notificationId) {
-        if (notificationId == null) {
-            return false;
-        }
-        return notificationRepository.findById(notificationId)
-            .map(notif -> {
-                notif.setLu(true);
-                notificationRepository.save(notif);
-                return true;
-            })
-            .orElse(false);
-    }
-    
-    @Transactional
-    public boolean deleteNotification(Long notificationId) {
-        if (notificationId == null) {
-            return false;
-        }
-        if (notificationRepository.existsById(notificationId)) {
-            notificationRepository.deleteById(notificationId);
-            return true;
-        }
-        return false;
-    }
-    
-    @Transactional
-    public int deleteAllResidentNotifications(String email) {
-        List<NotificationEntity> notifications = notificationRepository.findByResidentEmail(email);
-        int count = notifications.size();
-        notificationRepository.deleteAll(notifications);
-        return count;
-    }
-    
-    @Transactional
-    public int deleteAllStpmNotifications() {
-        List<NotificationEntity> notifications = notificationRepository.findStpmNotifications();
-        int count = notifications.size();
-        notificationRepository.deleteAll(notifications);
-        return count;
-    }
-    
-    @Transactional
-    public int deleteAllPrestataireNotifications(String neq) {
-        List<NotificationEntity> notifications = notificationRepository.findPrestataireNotifications(neq);
-        int count = notifications.size();
-        notificationRepository.deleteAll(notifications);
-        return count;
-    }
-    
+
     @Transactional
     public AbonnementEntity createAbonnement(String residentEmail, String type, String valeur) {
         // Vérifier si l'abonnement existe déjà

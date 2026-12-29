@@ -41,19 +41,23 @@ public class AuthController {
         String identifier = credentials.get("identifier"); // email ou NEQ
         String password = credentials.get("password");
         
-        if (identifier == null || password == null) {
+        if (identifier == null || password == null || identifier.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of(
                 "success", false,
                 "message", "Identifiant et mot de passe requis"
             ));
         }
+
+        // Un courriel s'écrit en minuscules, un NEQ en majuscules
+        String saisi = identifier.strip();
+        identifier = saisi.contains("@") || saisi.equalsIgnoreCase("stpm1") ? saisi.toLowerCase() : saisi.toUpperCase();
         
         // Compte de démonstration du personnel STPM
         if (identifier.equals("stpm1") && password.equals(staffPassword)) {
             return ResponseEntity.ok(Map.of(
                 "success", true,
                 "type", "STPM",
-                "user", Map.of("id", 0, "nom", "Agent STPM")
+                "user", Map.of("id", 0, "nom", "Agent de la Ville")
             ));
         }
 

@@ -8,7 +8,6 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -19,20 +18,15 @@ import java.util.List;
  */
 @Repository
 public interface CandidatureRepository extends JpaRepository<CandidatureEntity, Long> {
-    @Override
-    @EntityGraph(attributePaths = {"prestataire", "problemes"})
-    @NonNull
-    Page<CandidatureEntity> findAll(@NonNull Pageable pageable);
+    @EntityGraph(attributePaths = {"prestataire"})
+    @Query("SELECT c FROM CandidatureEntity c ORDER BY "
+         + "CASE WHEN c.statut = ca.udem.maville.modele.StatutCandidature.SOUMISE THEN 0 ELSE 1 END, c.id DESC")
+    Page<CandidatureEntity> findEnAttenteDAbord(Pageable pageable);
     
     @EntityGraph(attributePaths = {"prestataire", "problemes"})
     List<CandidatureEntity> findByStatut(StatutCandidature statut);
     
     @EntityGraph(attributePaths = {"prestataire", "problemes"})
-    @Query("SELECT c FROM CandidatureEntity c WHERE c.prestataire.numeroEntreprise = :neq")
+    @Query("SELECT c FROM CandidatureEntity c WHERE c.prestataire.numeroEntreprise = :neq ORDER BY c.id DESC")
     List<CandidatureEntity> findByPrestataireNeq(@Param("neq") String neq);
-    
-    @EntityGraph(attributePaths = {"prestataire", "problemes"})
-    @Query("SELECT c FROM CandidatureEntity c WHERE c.statut = :statut")
-    Page<CandidatureEntity> findByStatut(@Param("statut") StatutCandidature statut, Pageable pageable);
 }
-

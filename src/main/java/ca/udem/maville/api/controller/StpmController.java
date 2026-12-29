@@ -2,319 +2,117 @@ package ca.udem.maville.api.controller;
 
 import ca.udem.maville.api.dto.PaginatedResponse;
 import ca.udem.maville.api.exception.ResourceNotFoundException;
-import ca.udem.maville.entity.*;
-import ca.udem.maville.modele.*;
+import ca.udem.maville.entity.CandidatureEntity;
+import ca.udem.maville.entity.ProblemeEntity;
+import ca.udem.maville.entity.ProjetEntity;
+import ca.udem.maville.modele.EtapeSignalement;
+import ca.udem.maville.modele.Priorite;
+import ca.udem.maville.service.BoiteNotificationsService;
+import ca.udem.maville.service.BoiteNotificationsService.Boite;
 import ca.udem.maville.service.DatabaseStorageService;
-import ca.udem.maville.repository.NotificationRepository;
+import ca.udem.maville.service.SuiviTravauxService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.data.domain.Page;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 
 /**
- * Contrôleur REST pour les agents STPM
+ * REST Controller for STPM agents (city staff)
  */
 @RestController
 @RequestMapping("/api/stpm")
 @Tag(name = "STPM", description = "Endpoints for STPM agents: validate applications, manage problems and priorities")
 public class StpmController {
-    private static final Logger logger = LoggerFactory.getLogger(StpmController.class);
-    
+    private static final Boite VILLE = Boite.ville();
+
+    public record Decision(@NotNull(message = "Indiquez si la candidature est acceptée ou refusée") Boolean accepter) {}
+    public record NouvellePriorite(@NotNull(message = "La priorité est requise") Priorite priorite) {}
+
     private final DatabaseStorageService dbStorage;
-    private final NotificationRepository notificationRepository;
-    
-    public StpmController(DatabaseStorageService dbStorage, NotificationRepository notificationRepository) {
+    private final SuiviTravauxService suivi;
+    private final BoiteNotificationsService notifications;
+
+    public StpmController(DatabaseStorageService dbStorage, SuiviTravauxService suivi, BoiteNotificationsService notifications) {
         this.dbStorage = dbStorage;
-        this.notificationRepository = notificationRepository;
+        this.suivi = suivi;
+        this.notifications = notifications;
     }
-    
+
     @GetMapping("/candidatures")
-    @Operation(summary = "View applications", 
-               description = "Returns paginated list of all applications submitted by service providers")
-    public ResponseEntity<?> consulterCandidatures(
-            @Parameter(description = "Page number (0-indexed)", example = "0") 
-            @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "Taille de la page", example = "10") 
-            @RequestParam(defaultValue = "10") int size) {
-        
-        org.springframework.data.domain.Page<CandidatureEntity> pageResult = 
-            dbStorage.findAllCandidatures(page, size);
-        
-        List<Map<String, Object>> candidaturesJson = new ArrayList<>();
-        for (CandidatureEntity c : pageResult.getContent()) {
-            Map<String, Object> cJson = new HashMap<>();
-            cJson.put("id", c.getId());
-            cJson.put("prestataire", c.getPrestataire().getNomEntreprise());
-            cJson.put("statut", c.getStatut().getDescription());
-            cJson.put("description", c.getDescriptionProjet());
-            cJson.put("cout", c.getCoutEstime());
-            cJson.put("dateDebut", c.getDateDebutPrevue() != null ? c.getDateDebutPrevue().toString() : null);
-            cJson.put("dateFin", c.getDateFinPrevue() != null ? c.getDateFinPrevue().toString() : null);
-            cJson.put("lieux", c.getProblemes().stream().map(ProblemeEntity::getLieu).toList());
-            candidaturesJson.add(cJson);
-        }
-        
-        PaginatedResponse<Map<String, Object>> response = new PaginatedResponse<>(
-            candidaturesJson, page, size, (int) pageResult.getTotalElements()
-        );
-        
-        return ResponseEntity.ok(response);
+    @Operation(summary = "View applications", description = "Applications waiting for a decision first, then the most recent")
+    @Transactional(readOnly = true)
+    public PaginatedResponse<Map<String, Object>> consulterCandidatures(
+            @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+        Page<CandidatureEntity> resultat = dbStorage.findAllCandidatures(page, size);
+        return new PaginatedResponse<>(resultat.map(CandidatureJson::de).getContent(), page, size, resultat.getTotalElements());
     }
-    
+
     @PutMapping("/candidatures/{id}/valider")
-    @Operation(summary = "Validate or reject an application", 
-               description = "Allows an STPM agent to accept or reject an application. Acceptance automatically creates a project.")
-    @Transactional
-    public ResponseEntity<?> validerCandidature(
-            @Parameter(description = "ID de la candidature") 
-            @PathVariable int id, 
-            @RequestBody Map<String, Object> requestData) {
-        Boolean accepter = (Boolean) requestData.get("accepter");
-        
-        @SuppressWarnings("null")
-        CandidatureEntity candidature = dbStorage.findCandidatureById(Long.valueOf(id))
-            .orElseThrow(() -> new ResourceNotFoundException("Candidature non trouvée avec l'ID: " + id));
-        
-        if (accepter != null && accepter) {
-            candidature.setStatut(StatutCandidature.APPROUVEE);
-            dbStorage.updateCandidature(candidature);
-            
-            // Créer projet automatiquement
-            List<ProblemeEntity> problemesAssocies = candidature.getProblemes();
-            ProjetEntity nouveauProjet = dbStorage.createProjet(
-                candidature, problemesAssocies, candidature.getPrestataire()
-            );
-            
-            // Log structuré avec contexte MDC
-            org.slf4j.MDC.put("candidatureId", String.valueOf(id));
-            org.slf4j.MDC.put("projetId", String.valueOf(nouveauProjet.getId()));
-            org.slf4j.MDC.put("prestataire", candidature.getPrestataire().getNomEntreprise());
-            org.slf4j.MDC.put("action", "ACCEPTED");
-            logger.info("Candidature acceptée et projet créé");
-            org.slf4j.MDC.clear();
-            
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "Candidature acceptée et projet créé");
-            response.put("projetId", nouveauProjet.getId());
-            return ResponseEntity.ok(response);
-        } else {
-            candidature.setStatut(StatutCandidature.REJETEE);
-            dbStorage.updateCandidature(candidature);
-            
-            // Log structuré avec contexte MDC
-            org.slf4j.MDC.put("candidatureId", String.valueOf(id));
-            org.slf4j.MDC.put("prestataire", candidature.getPrestataire().getNomEntreprise());
-            org.slf4j.MDC.put("action", "REJECTED");
-            logger.info("Candidature refusée");
-            org.slf4j.MDC.clear();
-            
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", "Candidature refusée");
-            return ResponseEntity.ok(response);
-        }
+    @Operation(summary = "Accept or refuse an application",
+               description = "Accepting creates a project and refuses the other applications for the same problem")
+    public Map<String, Object> validerCandidature(@PathVariable Long id, @Valid @RequestBody Decision decision) {
+        Optional<ProjetEntity> projet = suivi.decider(id, decision.accepter());
+        Map<String, Object> reponse = new HashMap<>();
+        reponse.put("success", true);
+        reponse.put("message", projet.isPresent() ? "Candidature acceptée et projet créé" : "Candidature refusée");
+        projet.ifPresent(p -> reponse.put("projetId", p.getId()));
+        return reponse;
     }
-    
+
     @GetMapping("/problemes")
-    @Operation(summary = "View problems", 
-               description = "Returns paginated list of all reported problems")
-    public ResponseEntity<?> consulterProblemes(
-            @Parameter(description = "Page number (0-indexed)", example = "0") 
-            @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "Taille de la page", example = "10") 
-            @RequestParam(defaultValue = "10") int size) {
-        try {
-            logger.debug("Récupération des problèmes - page: {}, size: {}", page, size);
-            
-            org.springframework.data.domain.Page<ProblemeEntity> pageResult = 
-                dbStorage.findNonResolusWithFilters(null, null, page, size);
-            
-            logger.debug("Nombre de problèmes trouvés: {}", pageResult.getTotalElements());
-            
-            List<Map<String, Object>> problemesJson = new ArrayList<>();
-            for (ProblemeEntity p : pageResult.getContent()) {
-                try {
-                    Map<String, Object> pJson = new HashMap<>();
-                    pJson.put("id", p.getId());
-                    pJson.put("lieu", p.getLieu() != null ? p.getLieu() : "");
-                    pJson.put("description", p.getDescription() != null ? p.getDescription() : "");
-                    pJson.put("type", p.getTypeProbleme() != null ? p.getTypeProbleme().getDescription() : "");
-                    pJson.put("priorite", p.getPriorite() != null ? p.getPriorite().getDescription() : "");
-                    pJson.put("declarant", p.getDeclarant() != null && p.getDeclarant().getNomComplet() != null 
-                        ? p.getDeclarant().getNomComplet() : "Inconnu");
-                    pJson.put("date", p.getDateSignalement() != null ? p.getDateSignalement().toString() : "");
-                    problemesJson.add(pJson);
-                } catch (Exception e) {
-                    logger.error("Erreur lors de la sérialisation du problème ID: {}", p != null ? p.getId() : "null", e);
-                    // Continuer avec le problème suivant au lieu de faire échouer toute la requête
-                }
-            }
-            
-            PaginatedResponse<Map<String, Object>> response = new PaginatedResponse<>(
-                problemesJson, page, size, (int) pageResult.getTotalElements()
-            );
-            
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("Erreur lors de la récupération des problèmes", e);
-            Map<String, Object> error = new HashMap<>();
-            error.put("success", false);
-            error.put("message", "Erreur lors de la récupération des problèmes: " + e.getMessage());
-            error.put("error", e.getClass().getSimpleName());
-            return ResponseEntity.status(500).body(error);
-        }
+    @Operation(summary = "View all open problems", description = "Paginated list, most recent first")
+    @Transactional(readOnly = true)
+    public PaginatedResponse<Map<String, Object>> consulterProblemes(
+            @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+        Page<ProblemeEntity> resultat = dbStorage.findNonResolus(page, size);
+        return new PaginatedResponse<>(resultat.map(p -> {
+            Map<String, Object> json = ProblemeJson.de(p);
+            json.put("etape", EtapeSignalement.de(p).name());
+            return json;
+        }).getContent(), page, size, resultat.getTotalElements());
     }
-    
-    @GetMapping("/notifications")
-    public ResponseEntity<?> consulterNotifications() {
-        List<NotificationEntity> notificationsStmp = dbStorage.findStpmNotifications();
-        
-        List<Map<String, Object>> notificationsJson = new ArrayList<>();
-        for (NotificationEntity n : notificationsStmp) {
-            Map<String, Object> nJson = new HashMap<>();
-            nJson.put("id", n.getId() != null ? n.getId().toString() : null);
-            nJson.put("message", n.getMessage());
-            nJson.put("type", n.getTypeChangement());
-            nJson.put("date", n.getDateCreation() != null ? n.getDateCreation().toString() : null);
-            nJson.put("lu", n.isLu());
-            notificationsJson.add(nJson);
-        }
-        
-        Map<String, Object> response = new HashMap<>();
-        response.put("notifications", notificationsJson);
-        response.put("total", notificationsJson.size());
-        return ResponseEntity.ok(response);
-    }
-    
-    @PutMapping("/notifications/{id}/marquer-lu")
-    @Transactional
-    @Operation(summary = "Mark single STPM notification as read")
-    public ResponseEntity<?> marquerNotificationLue(@PathVariable Long id) {
-        try {
-            if (id == null) {
-                Map<String, Object> error = new HashMap<>();
-                error.put("success", false);
-                error.put("message", "ID de notification invalide");
-                return ResponseEntity.status(400).body(error);
-            }
-            NotificationEntity notification = notificationRepository.findById(id).orElse(null);
-            if (notification == null) {
-                Map<String, Object> error = new HashMap<>();
-                error.put("success", false);
-                error.put("message", "Notification non trouvée");
-                return ResponseEntity.status(404).body(error);
-            }
-            
-            if (!"STPM".equals(notification.getTypeDestinataire())) {
-                Map<String, Object> error = new HashMap<>();
-                error.put("success", false);
-                error.put("message", "Cette notification n'appartient pas à STPM");
-                return ResponseEntity.status(403).body(error);
-            }
-            
-            boolean updated = dbStorage.markNotificationAsRead(id);
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", updated);
-            response.put("message", updated ? "Notification marquée comme lue" : "Erreur lors de la mise à jour");
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("Erreur lors du marquage de la notification {} pour STPM", id, e);
-            Map<String, Object> error = new HashMap<>();
-            error.put("success", false);
-            error.put("message", "Erreur lors de la mise à jour: " + e.getMessage());
-            return ResponseEntity.status(500).body(error);
-        }
-    }
-    
-    @DeleteMapping("/notifications/{id}")
-    @Transactional
-    @Operation(summary = "Delete single STPM notification")
-    public ResponseEntity<?> supprimerNotification(@PathVariable Long id) {
-        try {
-            if (id == null) {
-                Map<String, Object> error = new HashMap<>();
-                error.put("success", false);
-                error.put("message", "ID de notification invalide");
-                return ResponseEntity.status(400).body(error);
-            }
-            NotificationEntity notification = notificationRepository.findById(id).orElse(null);
-            if (notification == null) {
-                Map<String, Object> error = new HashMap<>();
-                error.put("success", false);
-                error.put("message", "Notification non trouvée");
-                return ResponseEntity.status(404).body(error);
-            }
-            
-            if (!"STPM".equals(notification.getTypeDestinataire())) {
-                Map<String, Object> error = new HashMap<>();
-                error.put("success", false);
-                error.put("message", "Cette notification n'appartient pas à STPM");
-                return ResponseEntity.status(403).body(error);
-            }
-            
-            boolean deleted = dbStorage.deleteNotification(id);
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", deleted);
-            response.put("message", deleted ? "Notification supprimée" : "Erreur lors de la suppression");
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("Erreur lors de la suppression de la notification {} pour STPM", id, e);
-            Map<String, Object> error = new HashMap<>();
-            error.put("success", false);
-            error.put("message", "Erreur lors de la suppression: " + e.getMessage());
-            return ResponseEntity.status(500).body(error);
-        }
-    }
-    
-    @DeleteMapping("/notifications")
-    @Transactional
-    @Operation(summary = "Clear all STPM notifications")
-    public ResponseEntity<?> supprimerToutesNotifications() {
-        try {
-            int count = dbStorage.deleteAllStpmNotifications();
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", true);
-            response.put("message", count + " notification(s) supprimée(s)");
-            response.put("count", count);
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("Erreur lors de la suppression de toutes les notifications STPM", e);
-            Map<String, Object> error = new HashMap<>();
-            error.put("success", false);
-            error.put("message", "Erreur lors de la suppression: " + e.getMessage());
-            return ResponseEntity.status(500).body(error);
-        }
-    }
-    
+
     @PutMapping("/problemes/{id}/priorite")
-    @Operation(summary = "Change problem priority", 
-               description = "Allows an STPM agent to modify a problem's priority (LOW, MEDIUM, HIGH)")
+    @Operation(summary = "Modify a problem's priority", description = "FAIBLE, MOYENNE or ELEVEE")
     @Transactional
-    public ResponseEntity<?> modifierPrioriteProbleme(
-            @Parameter(description = "Problem ID") 
-            @PathVariable int id, 
-            @RequestBody Map<String, Object> requestData) {
-        String prioriteStr = (String) requestData.get("priorite");
-        Priorite nouvellePriorite = Priorite.valueOf(prioriteStr);
-        
-        @SuppressWarnings("null")
-        ProblemeEntity probleme = dbStorage.findProblemeById(Long.valueOf(id))
-            .orElseThrow(() -> new ResourceNotFoundException("Problème non trouvé avec l'ID: " + id));
-        
-        probleme.setPriorite(nouvellePriorite);
-        dbStorage.updateProbleme(probleme);
-        
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", true);
-        response.put("message", "Priorité modifiée");
-        return ResponseEntity.ok(response);
+    public Map<String, Object> modifierPrioriteProbleme(@PathVariable Long id, @Valid @RequestBody NouvellePriorite demande) {
+        ProblemeEntity probleme = dbStorage.findProblemeById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Problème introuvable"));
+        probleme.setPriorite(demande.priorite());
+        return Map.of("success", true, "message", "Priorité modifiée");
+    }
+
+    @GetMapping("/notifications")
+    public Map<String, Object> consulterNotifications() {
+        return notifications.lire(VILLE);
+    }
+
+    @PutMapping("/notifications/marquer-lu")
+    public Map<String, Object> marquerNotificationsLues() {
+        return notifications.marquerToutesLues(VILLE);
+    }
+
+    @PutMapping("/notifications/{id}/marquer-lu")
+    public Map<String, Object> marquerNotificationLue(@PathVariable Long id) {
+        return notifications.marquerLue(VILLE, id);
+    }
+
+    @DeleteMapping("/notifications/{id}")
+    public Map<String, Object> supprimerNotification(@PathVariable Long id) {
+        return notifications.supprimer(VILLE, id);
+    }
+
+    @DeleteMapping("/notifications")
+    public Map<String, Object> supprimerToutesNotifications() {
+        return notifications.vider(VILLE);
     }
 }
-

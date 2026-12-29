@@ -31,7 +31,7 @@ public class ApiService {
             return parts[parts.length - 1].trim();
         }
         
-        return "Centre-ville"; // Quartier par défaut
+        return "Non spécifié";
     }
 }
 

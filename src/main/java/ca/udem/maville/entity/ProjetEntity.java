@@ -96,7 +96,7 @@ public class ProjetEntity {
             this.priorite = premierProbleme.getPriorite();
         }
         
-        this.statut = StatutProjet.EN_COURS;
+        this.statut = StatutProjet.APPROUVE;
     }
     
     public Long getId() { return id; }

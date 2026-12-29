@@ -13,19 +13,21 @@ public class CandidatureRequest {
     private String prestataireId;
     
     @NotBlank(message = "La description du projet est requise")
-    @Size(min = 10, message = "La description doit contenir au moins 10 caractères")
+    @Size(min = 10, max = 2000, message = "La description doit contenir de 10 à 2000 caractères")
     private String description;
     
     @NotNull(message = "La date de début est requise")
-    @Future(message = "La date de début doit être dans le futur")
     private LocalDate dateDebut;
     
     @NotNull(message = "La date de fin est requise")
     private LocalDate dateFin;
     
-    @Min(value = 0, message = "Le coût doit être positif")
+    @NotNull(message = "Le coût est requis")
+    @DecimalMin(value = "0", message = "Le coût doit être positif")
+    @DecimalMax(value = "100000000", message = "Le coût est trop élevé")
     private Double cout;
     
+    @NotEmpty(message = "Choisissez au moins un problème")
     private List<Integer> problemesVises;
     
     public CandidatureRequest() {}
@@ -43,7 +45,7 @@ public class CandidatureRequest {
     }
     
     public void setDescription(String description) {
-        this.description = description;
+        this.description = description == null ? null : description.strip();
     }
     
     public LocalDate getDateDebut() {

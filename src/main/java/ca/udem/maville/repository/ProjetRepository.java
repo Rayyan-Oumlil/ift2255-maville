@@ -17,7 +17,7 @@ import java.util.List;
 @Repository
 public interface ProjetRepository extends JpaRepository<ProjetEntity, Long> {
     @EntityGraph(attributePaths = {"prestataire", "problemes"})
-    @Query("SELECT p FROM ProjetEntity p WHERE p.prestataire.numeroEntreprise = :neq")
+    @Query("SELECT p FROM ProjetEntity p WHERE p.prestataire.numeroEntreprise = :neq ORDER BY p.id DESC")
     List<ProjetEntity> findByPrestataireNeq(@Param("neq") String neq);
     
     @EntityGraph(attributePaths = {"prestataire", "problemes"})

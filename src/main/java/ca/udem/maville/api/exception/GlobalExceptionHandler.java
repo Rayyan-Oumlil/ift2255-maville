@@ -3,227 +3,85 @@ package ca.udem.maville.api.exception;
 import ca.udem.maville.api.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
-/**
- * Global exception handler for the API
- * Centralizes error handling with English messages
- * and stack traces only in development mode
- */
+/** Transforme chaque erreur en réponse JSON avec le bon code HTTP et un message lisible. */
 @ControllerAdvice
 public class GlobalExceptionHandler {
     private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-    
-    private final Environment environment;
-    
-    public GlobalExceptionHandler(Environment environment) {
-        this.environment = environment;
-    }
-    
-    /**
-     * Check if we're in development mode
-     */
-    private boolean isDevMode() {
-        String[] activeProfiles = environment.getActiveProfiles();
-        if (activeProfiles.length == 0) {
-            // No active profile = development by default
-            return true;
-        }
-        for (String profile : activeProfiles) {
-            if (profile.equals("dev") || profile.equals("development")) {
-                return true;
-            }
-        }
-        return false;
-    }
-    
-    /**
-     * Translate validation error messages to French
-     */
-    private String translateValidationMessage(String defaultMessage) {
-        if (defaultMessage == null) {
-            return "Data validation error";
-        }
-        
-        // Common translations
-        Map<String, String> translations = new HashMap<>();
-        translations.put("must not be null", "must not be empty");
-        translations.put("must not be empty", "must not be empty");
-        translations.put("must not be blank", "must not be empty");
-        translations.put("size must be between", "size must be between");
-        translations.put("must be a valid email", "must be a valid email");
-        translations.put("must match", "must match the format");
-        
-        String message = defaultMessage.toLowerCase();
-        for (Map.Entry<String, String> entry : translations.entrySet()) {
-            if (message.contains(entry.getKey())) {
-                return defaultMessage.replace(entry.getKey(), entry.getValue());
-            }
-        }
-        
-        return defaultMessage;
-    }
-    
-    /**
-     * Handle validation errors (@Valid)
-     */
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidationException(
-            MethodArgumentNotValidException ex, WebRequest request) {
-        logger.warn("Validation error: {}", ex.getMessage());
-        
-        Map<String, Object> details = new HashMap<>();
-        final String[] firstErrorMessage = {null};
-        
-        ex.getBindingResult().getFieldErrors().forEach(error -> {
-            String translatedMessage = translateValidationMessage(error.getDefaultMessage());
-            details.put(error.getField(), translatedMessage);
-            if (firstErrorMessage[0] == null) {
-                firstErrorMessage[0] = translatedMessage;
-            }
-        });
-        
-        String message = firstErrorMessage[0] != null ? firstErrorMessage[0] : "Data validation error";
-        
-        ErrorResponse errorResponse = new ErrorResponse(
-            "VALIDATION_ERROR",
-            message,
-            400,
-            request.getDescription(false).replace("uri=", "")
-        );
-        errorResponse.setDetails(details);
-        
-        // Add stack trace only in dev
-        if (isDevMode()) {
-            errorResponse.setStackTrace(getStackTrace(ex));
-        }
-        
-        return ResponseEntity.badRequest().body(errorResponse);
+    public ResponseEntity<ErrorResponse> champsInvalides(MethodArgumentNotValidException ex, WebRequest request) {
+        List<FieldError> champs = ex.getBindingResult().getFieldErrors();
+        Map<String, Object> details = new LinkedHashMap<>();
+        champs.forEach(champ -> details.putIfAbsent(champ.getField(), champ.getDefaultMessage()));
+        String message = champs.isEmpty() ? "Données invalides" : champs.get(0).getDefaultMessage();
+        ErrorResponse corps = corps("VALIDATION_ERROR", message, HttpStatus.BAD_REQUEST, request);
+        corps.setDetails(details);
+        return ResponseEntity.badRequest().body(corps);
     }
-    
-    /**
-     * Handle custom validation exceptions
-     */
+
     @ExceptionHandler(ValidationException.class)
-    public ResponseEntity<ErrorResponse> handleValidationException(
-            ValidationException ex, WebRequest request) {
-        logger.warn("Validation error: {}", ex.getMessage());
-        
-        ErrorResponse errorResponse = new ErrorResponse(
-            "VALIDATION_ERROR",
-            ex.getMessage(),
-            400,
-            request.getDescription(false).replace("uri=", "")
-        );
-        
-        // Add stack trace only in dev
-        if (isDevMode()) {
-            errorResponse.setStackTrace(getStackTrace(ex));
-        }
-        
-        return ResponseEntity.badRequest().body(errorResponse);
+    public ResponseEntity<ErrorResponse> validation(ValidationException ex, WebRequest request) {
+        return reponse("VALIDATION_ERROR", ex.getMessage(), HttpStatus.BAD_REQUEST, request);
     }
-    
-    /**
-     * Handle resource not found exceptions
-     */
+
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ErrorResponse> illisible(Exception ex, WebRequest request) {
+        logger.warn("Requête illisible: {}", ex.getMessage());
+        return reponse("BAD_REQUEST", "La requête contient une valeur invalide", HttpStatus.BAD_REQUEST, request);
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleResourceNotFoundException(
-            ResourceNotFoundException ex, WebRequest request) {
-        logger.warn("Resource not found: {}", ex.getMessage());
-        
-        String message = ex.getMessage();
-        if (message == null || message.isEmpty()) {
-            message = "The requested resource was not found";
-        }
-        
-        ErrorResponse errorResponse = new ErrorResponse(
-            "NOT_FOUND",
-            message,
-            404,
-            request.getDescription(false).replace("uri=", "")
-        );
-        
-        // Add stack trace only in dev
-        if (isDevMode()) {
-            errorResponse.setStackTrace(getStackTrace(ex));
-        }
-        
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+    public ResponseEntity<ErrorResponse> introuvable(ResourceNotFoundException ex, WebRequest request) {
+        return reponse("NOT_FOUND", ex.getMessage(), HttpStatus.NOT_FOUND, request);
     }
-    
-    /**
-     * Handle external API errors
-     */
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorResponse> conflit(ConflictException ex, WebRequest request) {
+        return reponse("CONFLICT", ex.getMessage(), HttpStatus.CONFLICT, request);
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ErrorResponse> interdit(ForbiddenException ex, WebRequest request) {
+        return reponse("FORBIDDEN", ex.getMessage(), HttpStatus.FORBIDDEN, request);
+    }
+
     @ExceptionHandler(ExternalApiException.class)
-    public ResponseEntity<ErrorResponse> handleExternalApiException(
-            ExternalApiException ex, WebRequest request) {
-        logger.error("External API error: {}", ex.getMessage(), ex);
-        
-        String message = ex.getMessage();
-        if (message == null || message.isEmpty()) {
-            message = "Error communicating with external API";
-        }
-        
-        ErrorResponse errorResponse = new ErrorResponse(
-            "EXTERNAL_API_ERROR",
-            message,
-            502,
-            request.getDescription(false).replace("uri=", "")
-        );
-        
-        // Add stack trace only in dev
-        if (isDevMode()) {
-            errorResponse.setStackTrace(getStackTrace(ex));
-        }
-        
-        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(errorResponse);
+    public ResponseEntity<ErrorResponse> serviceExterne(ExternalApiException ex, WebRequest request) {
+        logger.error("Service externe: {}", ex.getMessage(), ex);
+        return reponse("EXTERNAL_API_ERROR", ex.getMessage(), HttpStatus.BAD_GATEWAY, request);
     }
-    
-    /**
-     * Handle all other unhandled exceptions
-     */
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGenericException(
-            Exception ex, WebRequest request) {
-        logger.error("Unhandled error: {}", ex.getMessage(), ex);
-        
-        String message = isDevMode() 
-            ? "An internal error occurred: " + ex.getMessage()
-            : "An internal error occurred. Please try again later.";
-        
-        ErrorResponse errorResponse = new ErrorResponse(
-            "INTERNAL_ERROR",
-            message,
-            500,
-            request.getDescription(false).replace("uri=", "")
-        );
-        
-        // Add stack trace only in dev
-        if (isDevMode()) {
-            errorResponse.setStackTrace(getStackTrace(ex));
+    public ResponseEntity<ErrorResponse> autre(Exception ex, WebRequest request) {
+        // Spring attache déjà le bon code à ses propres erreurs (adresse inconnue, méthode refusée...)
+        if (ex instanceof org.springframework.web.ErrorResponse spring && spring.getStatusCode().is4xxClientError()) {
+            return reponse("REQUEST_ERROR", "Adresse ou requête invalide", spring.getStatusCode(), request);
         }
-        
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        logger.error("Erreur non gérée: {}", ex.getMessage(), ex);
+        return reponse("INTERNAL_ERROR", "Le serveur a rencontré une erreur. Réessayez plus tard.",
+            HttpStatus.INTERNAL_SERVER_ERROR, request);
     }
-    
-    /**
-     * Extract stack trace as string
-     */
-    private String getStackTrace(Exception ex) {
-        java.io.StringWriter sw = new java.io.StringWriter();
-        java.io.PrintWriter pw = new java.io.PrintWriter(sw);
-        ex.printStackTrace(pw);
-        return sw.toString();
+
+    private ResponseEntity<ErrorResponse> reponse(String code, String message, HttpStatusCode statut, WebRequest request) {
+        return ResponseEntity.status(statut).body(corps(code, message, statut, request));
+    }
+
+    private ErrorResponse corps(String code, String message, HttpStatusCode statut, WebRequest request) {
+        return new ErrorResponse(code, message, statut.value(), request.getDescription(false).replace("uri=", ""));
     }
 }
-
