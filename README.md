@@ -2,7 +2,7 @@
 
 ![Java](https://img.shields.io/badge/Java-21-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.0-brightgreen)
-![Next.js](https://img.shields.io/badge/Next.js-15-black)
+![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-blue)
 
 Modern full-stack application for coordinating public works in Montreal.
@@ -25,12 +25,12 @@ Modern full-stack application for coordinating public works in Montreal.
 
 ### Key Features
 
-- Multi-role authentication (Residents, Service Providers, STPM Agents)
-- Problem reporting and tracking
-- Each resident report tracked step by step: reported, application received, approved, done
-- Notifications per user
-- Project management and application validation
-- Integration with Montreal Open Data API
+- Three roles (resident, contractor, city staff), each with its own pages and one-click demo entry
+- Residents report a problem and follow it step by step: reported, application received, approved, done
+- Contractors apply with a plan, dates and a cost, can withdraw, then start, pause and finish their projects
+- City staff set priorities and accept or refuse applications; accepting one closes the competing ones
+- Notifications for every role at each step, refreshed every 15 seconds
+- Searchable list of roadworks: MaVille projects plus the city's permits from Montréal Open Data
 
 ---
 
@@ -39,12 +39,11 @@ Modern full-stack application for coordinating public works in Montreal.
 ### Backend
 - **Java 21** with Spring Boot 3.2.0
 - **PostgreSQL 15** with Spring Data JPA
-- **WebSocket STOMP** for real-time notifications
 - **Swagger/OpenAPI** for API documentation
 - **Docker** for containerization
 
 ### Frontend
-- **Next.js 15** with TypeScript
+- **Next.js 16** with TypeScript
 - **React 19** with Tailwind CSS
 - **React Query** for state management
 - **Radix UI** components
@@ -56,7 +55,7 @@ Modern full-stack application for coordinating public works in Montreal.
 
 ### Prerequisites
 - Java 21+
-- Node.js 18+
+- Node.js 20.9+
 - Docker (for PostgreSQL)
 
 ### Quick Start
@@ -110,18 +109,24 @@ Frontend available at `http://localhost:3000`
 
 **Residents:**
 - `POST /api/residents/problemes` - Report a problem
-- `GET /api/residents/travaux` - View public works
-- `GET /api/residents/{email}/notifications` - Get notifications
+- `GET /api/residents/travaux?recherche=` - Search public works
+- `GET /api/residents/{email}/problemes` - Follow your own reports
 
 **Service Providers:**
 - `GET /api/prestataires/problemes` - View available problems
 - `POST /api/prestataires/candidatures` - Submit application
+- `GET /api/prestataires/{neq}/candidatures` - Your applications
+- `PUT /api/prestataires/{neq}/candidatures/{id}/annuler` - Withdraw an application
 - `GET /api/prestataires/{neq}/projets` - View projects
+- `PUT /api/prestataires/projets/{id}` - Start, pause or finish a project
 
 **STPM:**
 - `GET /api/stpm/candidatures` - View applications
 - `PUT /api/stpm/candidatures/{id}/valider` - Validate/reject application
 - `PUT /api/stpm/problemes/{id}/priorite` - Update priority
+
+**Notifications** (under `/api/residents/{email}`, `/api/prestataires/{neq}` or `/api/stpm`):
+- `GET /notifications`, `PUT /notifications/marquer-lu` (all), `PUT /notifications/{id}/marquer-lu`, `DELETE /notifications/{id}`
 
 **Full documentation:** http://localhost:7000/swagger-ui.html
 
@@ -135,8 +140,10 @@ mvn test
 ```
 
 ### Frontend E2E Tests
+Start the backend first. The tests run at desktop and phone size.
 ```bash
 cd frontend
+npx playwright install chromium
 npm run test:e2e
 ```
 
@@ -184,7 +191,6 @@ MaVille-ift2255/
 
 **Frontend:**
 - `NEXT_PUBLIC_API_URL` - Backend API URL
-- `NEXT_PUBLIC_WS_URL` - WebSocket URL
 
 ---
 
