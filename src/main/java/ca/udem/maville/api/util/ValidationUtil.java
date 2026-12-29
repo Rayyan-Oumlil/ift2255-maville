@@ -76,17 +76,9 @@ public class ValidationUtil {
     }
     
     /**
-     * Nettoie une chaîne (trim et échappement basique)
+     * Retire les espaces superflus. Le texte est gardé tel quel : React l'échappe à l'affichage.
      */
     public static String sanitize(String input) {
-        if (input == null) {
-            return null;
-        }
-        return input.trim()
-                   .replaceAll("<", "&lt;")
-                   .replaceAll(">", "&gt;")
-                   .replaceAll("\"", "&quot;")
-                   .replaceAll("'", "&#x27;");
+        return input == null ? null : input.trim();
     }
 }
-

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,7 +31,7 @@ class CoreFlowTest {
     @Autowired ObjectMapper json;
 
     private JsonNode body(org.springframework.test.web.servlet.RequestBuilder request) throws Exception {
-        return json.readTree(mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        return json.readTree(mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private String write(Object value) throws Exception {
@@ -62,6 +63,22 @@ class CoreFlowTest {
         body(put("/api/stpm/candidatures/" + applicationId + "/valider").contentType(MediaType.APPLICATION_JSON)
             .content(write(Map.of("accepter", true))));
         assertEquals("APPROUVE", stage(problemId));
+    }
+
+    @Test
+    void reportTextIsStoredAsTyped() throws Exception {
+        String description = "Un trou devant l'école \"Jarry\"";
+        long problemId = body(post("/api/residents/problemes").contentType(MediaType.APPLICATION_JSON)
+            .content(write(Map.of("residentId", "marie@test.com", "lieu", "12 Rue de l'Église", "description", description))))
+            .get("problemeId").asLong();
+        for (JsonNode report : body(get("/api/residents/marie@test.com/problemes")).get("data")) {
+            if (report.get("id").asLong() == problemId) {
+                assertEquals(description, report.get("description").asText());
+                assertEquals("12 Rue de l'Église", report.get("lieu").asText());
+                return;
+            }
+        }
+        fail("report not listed");
     }
 
     private String stage(long problemId) throws Exception {
