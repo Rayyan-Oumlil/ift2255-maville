@@ -16,6 +16,8 @@ Modern full-stack application for coordinating public works in Montreal.
 | ![First page with one-click demo entry](docs/media/login.png) | ![A contractor sends a plan, dates and a cost](docs/media/apply.png) |
 | **City staff approve** | **Resident follows progress** |
 | ![City staff accept or refuse applications](docs/media/staff.png) | ![The resident sees each report's current step](docs/media/progress.png) |
+| **Roadworks on a map** | **City dashboard** |
+| ![Map of MaVille projects, open reports and city permits](docs/media/map.png) | ![Open reports, repair time and ratings by neighbourhood](docs/media/dashboard.png) |
 
 ---
 
