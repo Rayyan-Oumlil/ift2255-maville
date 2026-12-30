@@ -24,6 +24,14 @@ import { Textarea } from "@/components/ui/textarea"
 const MIN_PLACE = 3
 const MIN_DESCRIPTION = 10
 
+/** « 123 rue Jarry, Villeray » suivi du quartier choisi ne doit pas le répéter. */
+const placeIn = (lieu: string, quartier: string) => {
+  const address = lieu.trim()
+  const comma = address.lastIndexOf(",")
+  const typed = address.slice(comma + 1).trim().toLocaleLowerCase("fr-CA")
+  return `${comma >= 0 && typed === quartier.toLocaleLowerCase("fr-CA") ? address.slice(0, comma).trim() : address}, ${quartier}`
+}
+
 export default function SignalerProblemePage() {
   const [type, setType] = useState("")
   const [lieu, setLieu] = useState("")
@@ -59,7 +67,7 @@ export default function SignalerProblemePage() {
       document.getElementById(firstWrong)?.focus()
       return
     }
-    mutation.mutate({ residentId: user!.email!, type, lieu: `${lieu.trim()}, ${quartier}`, description: description.trim(), ...position })
+    mutation.mutate({ residentId: user!.email!, type, lieu: placeIn(lieu, quartier), description: description.trim(), ...position })
   }
 
   const busy = mutation.isPending || mutation.isSuccess

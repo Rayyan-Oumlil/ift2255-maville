@@ -108,3 +108,16 @@ test('the city filters its reports and reads its dashboard', async ({ page }) =>
   await expect(page.getByText('Délai moyen')).toBeVisible();
   await expect(page.getByRole('table', { name: 'Par quartier' }).getByRole('row', { name: /Rosemont/ })).toBeVisible();
 });
+
+test('an address that already names the neighbourhood does not repeat it', async ({ page }) => {
+  const place = testPlace();
+  await enterAs(page, 'résident');
+  await page.goto('/residents/signaler');
+  await page.getByLabel('Type de problème').selectOption({ label: 'Chaussée, nid-de-poule' });
+  await page.getByLabel('Lieu du problème').fill(place.toLowerCase());
+  await page.getByLabel('Quartier', { exact: true }).selectOption('Villeray');
+  await page.getByLabel('Description du problème').fill('Un grand trou dans la chaussée');
+  await page.getByRole('button', { name: 'Signaler le problème' }).click();
+  await page.waitForURL(/\/signalements\/\d+$/);
+  await expect(page.getByText(place.toLowerCase().replace(/villeray$/, 'Villeray'), { exact: true })).toBeVisible();
+});
