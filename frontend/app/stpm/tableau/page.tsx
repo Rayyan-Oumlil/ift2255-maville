@@ -58,7 +58,7 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
   return (
     <div className="flex flex-col rounded border bg-card p-4">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-bold">{value}</dd>
+      <dd className="mt-1 text-xl font-bold sm:text-2xl">{value}</dd>
       {note && <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>}
     </div>
   )

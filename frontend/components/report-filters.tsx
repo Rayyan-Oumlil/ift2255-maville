@@ -30,8 +30,8 @@ export function ReportFilters({ filters, onChange, total, withStage }: { filters
           <option value="">Tous les types</option>
           {WORK_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </NativeSelect>
-        <NativeSelect aria-label="Filtrer par priorité" className="min-w-0" value={filters.priorite} onChange={set("priorite")}>
-          <option value="">Toutes les priorités</option>
+        <NativeSelect aria-label="Filtrer par priorité" className="min-w-0 px-2 text-[13px]" value={filters.priorite} onChange={set("priorite")}>
+          <option value="">Toute priorité</option>
           {PRIORITIES.map((p) => <option key={p.value} value={p.value}>Priorité {p.label.toLowerCase()}</option>)}
         </NativeSelect>
         {withStage && (

@@ -121,3 +121,25 @@ test('an address that already names the neighbourhood does not repeat it', async
   await page.waitForURL(/\/signalements\/\d+$/);
   await expect(page.getByText(place.toLowerCase().replace(/villeray$/, 'Villeray'), { exact: true })).toBeVisible();
 });
+
+test('filter labels and dashboard figures are not cut or split', async ({ page }) => {
+  // Petit portable : c'est là que les colonnes sont les plus étroites sur ordinateur.
+  if (page.viewportSize()!.width > 1100) await page.setViewportSize({ width: 1100, height: 760 });
+  await enterAs(page, 'prestataire');
+  // Largeur libre une fois le plus long choix écrit ; 18 px pour la flèche du navigateur.
+  const spare = () => page.getByLabel('Filtrer par priorité').evaluate((select: HTMLSelectElement) => {
+    const style = getComputedStyle(select);
+    const pen = document.createElement('canvas').getContext('2d')!;
+    pen.font = `${style.fontSize} ${style.fontFamily}`;
+    const widest = Math.max(...Array.from(select.options, (option) => pen.measureText(option.text).width));
+    return select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 18 - widest;
+  });
+  await expect.poll(spare).toBeGreaterThanOrEqual(0);
+
+  await enterAs(page, 'agent de la Ville');
+  await page.goto('/stpm/tableau');
+  await expect(page.getByText('Délai moyen')).toBeVisible();
+  const lines = await page.locator('dd.font-bold').evaluateAll((values) =>
+    values.map((value) => Math.round(value.getBoundingClientRect().height / parseFloat(getComputedStyle(value).lineHeight))));
+  expect(lines).toEqual([1, 1, 1, 1, 1]);
+});
