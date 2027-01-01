@@ -4,6 +4,7 @@ import { Metadata } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { SiteAnalytics } from "@/components/site-analytics";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/providers/QueryProvider";
 
@@ -39,6 +40,7 @@ export default function RootLayout({
             <Toaster />
           </AuthProvider>
         </QueryProvider>
+        {process.env.VERCEL && <SiteAnalytics />}
       </body>
     </html>
   );
